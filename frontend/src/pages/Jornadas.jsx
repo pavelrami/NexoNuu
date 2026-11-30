@@ -12,15 +12,10 @@ import '../jornadas-filtros.css';
 
 const CAMPOS = ['buscar', 'region', 'municipio', 'desde', 'hasta', 'lenguaId'];
 const VACIOS = { buscar: '', region: '', municipio: '', desde: '', hasta: '', lenguaId: '' };
-const ETIQUETAS = { buscar: 'Texto', region: 'Región', municipio: 'Municipio', desde: 'Desde', hasta: 'Hasta', lenguaId: 'Lengua' };
 
 const isoLocal = (d) => {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
-const fechaLegible = (v) => {
-  const d = new Date(`${v}T12:00:00`);
-  return Number.isFinite(d.getTime()) ? d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : v;
 };
 
 export default function Jornadas() {
@@ -33,16 +28,11 @@ export default function Jornadas() {
     return out;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave]);
-  const [borrador, setBorrador] = useState(aplicados);
   const [estado, setEstado] = useState({ fase: 'loading', items: [], total: 0, error: '' });
   const [opciones, setOpciones] = useState({ regiones: [], municipios: [], lenguas: [] });
-  const [errorOpciones, setErrorOpciones] = useState('');
   const [orden, setOrden] = useState('proximas');
-  const [abierto, setAbierto] = useState(false);
   const pageRef = useRef(null);
   const listRef = useRef(null);
-
-  useEffect(() => { setBorrador(aplicados); }, [aplicados]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,7 +42,7 @@ export default function Jornadas() {
         municipios: Array.isArray(data.municipios) ? data.municipios : [],
         lenguas: Array.isArray(data.lenguas) ? data.lenguas : [],
       }))
-      .catch((error) => { if (!controller.signal.aborted) setErrorOpciones(error.message); });
+      .catch(() => {});
     return () => controller.abort();
   }, []);
 
@@ -67,11 +57,6 @@ export default function Jornadas() {
 
   useMotion(pageRef, null, []);
   useMotion(listRef, null, [estado.fase, orden, clave]);
-
-  const municipios = useMemo(() => {
-    const list = opciones.municipios.filter((item) => !borrador.region || item.region === borrador.region);
-    return [...new Set(list.map((item) => item.municipio).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es-MX'));
-  }, [opciones.municipios, borrador.region]);
 
   const ordenadas = useMemo(() => {
     const items = [...estado.items];
@@ -94,10 +79,7 @@ export default function Jornadas() {
     CAMPOS.forEach((c) => { if (f[c] && String(f[c]).trim()) limpio[c] = String(f[c]).trim(); });
     setParams(limpio);
   };
-  const actualizar = (campo, valor) => setBorrador((prev) => ({ ...prev, [campo]: valor, ...(campo === 'region' ? { municipio: '' } : {}) }));
-  const limpiar = () => { setBorrador({ ...VACIOS }); setParams({}); };
-  const aplicar = (event) => { event.preventDefault(); aplicarFiltros(borrador); setAbierto(false); };
-  const quitar = (campo) => aplicarFiltros({ ...aplicados, [campo]: '', ...(campo === 'region' ? { municipio: '' } : {}) });
+  const limpiar = () => setParams({});
   const proximasDosSemanas = () => {
     const hoy = new Date();
     const fin = new Date(); fin.setDate(fin.getDate() + 14);
@@ -108,11 +90,6 @@ export default function Jornadas() {
     if (!nombre) return;
     aplicarFiltros({ ...aplicados, region: aplicados.region === nombre ? '' : nombre, municipio: '' });
   };
-  const etiquetaValor = (campo, valor) => {
-    if (campo === 'lenguaId') return opciones.lenguas.find((l) => String(l.id) === valor)?.nombre || valor;
-    if (campo === 'desde' || campo === 'hasta') return fechaLegible(valor);
-    return valor;
-  };
   const tabActiva = aplicados.desde && aplicados.hasta ? 'proximas' : (!hayFiltros ? 'todas' : '');
 
   return <div className="jornadas-page" ref={pageRef}>
@@ -121,7 +98,7 @@ export default function Jornadas() {
       <div className="container">
         <span className="kicker" data-reveal>Módulos Informar · Conectar</span>
         <h1 data-split>Jornadas y oportunidades de participación</h1>
-        <p className="page-intro" data-reveal>Explora jornadas de alfabetización publicadas por instituciones verificadas en Oaxaca. Las actividades de demostración se identifican como tales y no son convocatorias reales.</p>
+        <p className="page-intro" data-reveal>Explora jornadas de alfabetización publicadas por instituciones verificadas en Oaxaca.</p>
         <div className="tabs-rapidas" role="group" aria-label="Vistas rápidas" data-reveal>
           <button type="button" className={`tab${tabActiva === 'todas' ? ' is-active' : ''}`} onClick={limpiar}><Icon name="list" size={17} /> Todas</button>
           <button type="button" className={`tab${tabActiva === 'proximas' ? ' is-active' : ''}`} onClick={proximasDosSemanas}><Icon name="calendar" size={17} /> Próximas 2 semanas</button>
@@ -129,68 +106,7 @@ export default function Jornadas() {
         </div>
       </div>
     </section>
-
     <div className="container jornadas-cuerpo">
-      <form className={`filtros-jornadas${abierto ? ' is-open' : ''}`} onSubmit={aplicar} role="search" data-reveal>
-        <div className="filtros-jornadas__cabecera">
-          <h2>Buscar jornadas</h2>
-          <button type="button" className="filtros-toggle btn btn-outline btn-sm" aria-expanded={abierto} aria-controls="filtros-campos" onClick={() => setAbierto((v) => !v)}>
-            <Icon name="layers" size={16} /> {abierto ? 'Ocultar filtros' : 'Más filtros'}
-          </button>
-        </div>
-        <div className="filtros-jornadas__campos" id="filtros-campos">
-          <div className="filtro-campo filtro-campo--ancho filtro-campo--buscar">
-            <label htmlFor="f-buscar">Palabra clave</label>
-            <div className="input-icono"><Icon name="search" size={18} />
-              <input id="f-buscar" type="search" value={borrador.buscar} maxLength={100} onChange={(e) => actualizar('buscar', e.target.value)} placeholder="Alfabetización, comunidad, institución…" />
-            </div>
-          </div>
-          <div className="filtro-campo filtro-extra">
-            <label htmlFor="f-region">Región</label>
-            <select id="f-region" value={borrador.region} onChange={(e) => actualizar('region', e.target.value)}>
-              <option value="">Todas las regiones</option>
-              {opciones.regiones.map((region) => <option value={region} key={region}>{region}</option>)}
-            </select>
-          </div>
-          <div className="filtro-campo filtro-extra">
-            <label htmlFor="f-municipio">Municipio</label>
-            <select id="f-municipio" value={borrador.municipio} onChange={(e) => actualizar('municipio', e.target.value)}>
-              <option value="">Todos los municipios</option>
-              {municipios.map((m) => <option value={m} key={m}>{m}</option>)}
-            </select>
-          </div>
-          <div className="filtro-campo filtro-extra">
-            <label htmlFor="f-desde">Desde</label>
-            <input id="f-desde" type="date" value={borrador.desde} max={borrador.hasta || undefined} onChange={(e) => actualizar('desde', e.target.value)} />
-          </div>
-          <div className="filtro-campo filtro-extra">
-            <label htmlFor="f-hasta">Hasta</label>
-            <input id="f-hasta" type="date" value={borrador.hasta} min={borrador.desde || undefined} onChange={(e) => actualizar('hasta', e.target.value)} />
-          </div>
-          {opciones.lenguas.length > 0 && <div className="filtro-campo filtro-extra">
-            <label htmlFor="f-lengua">Lengua solicitada</label>
-            <select id="f-lengua" value={borrador.lenguaId} onChange={(e) => actualizar('lenguaId', e.target.value)}>
-              <option value="">Cualquier lengua</option>
-              {opciones.lenguas.map((l) => <option key={l.id} value={String(l.id)}>{l.nombre}</option>)}
-            </select>
-          </div>}
-        </div>
-        {errorOpciones && <p className="filtros-jornadas__nota" role="status">Los filtros de ubicación no se pudieron cargar: {errorOpciones}. Aún puedes buscar por texto o fecha.</p>}
-        <div className="filtros-jornadas__pie">
-          {hayFiltros && <ul className="chips-activos" aria-label="Filtros aplicados">
-            {CAMPOS.filter((c) => aplicados[c]).map((c) => <li key={c}>
-              <button type="button" className="chip-activo" onClick={() => quitar(c)} aria-label={`Quitar filtro ${ETIQUETAS[c]}: ${etiquetaValor(c, aplicados[c])}`}>
-                <span>{ETIQUETAS[c]}:</span> {etiquetaValor(c, aplicados[c])} <Icon name="close" size={14} />
-              </button>
-            </li>)}
-          </ul>}
-          <div className="filtros-jornadas__acciones">
-            <button className="btn btn-primary" type="submit"><Icon name="search" size={17} /> Aplicar filtros</button>
-            <button className="btn btn-outline" type="button" onClick={limpiar}>Limpiar filtros</button>
-          </div>
-        </div>
-      </form>
-
       <div className="jornadas-layout">
         <div className="jornadas-main" ref={listRef}>
           <div className="jornadas-resultados" aria-live="polite" aria-atomic="true">

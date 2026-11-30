@@ -7,8 +7,7 @@ import PanelLayout from './PanelLayout.jsx';
 import { primerNombre } from './piezas.jsx';
 import { navAdmin, navInstitucion, navVoluntariado, panelDe, rolPrincipal } from './navegacion.js';
 
-const SECCION = { '/mi-espacio': 'Inicio', '/mis-postulaciones': 'Mis postulaciones', '/mi-perfil-voluntario': 'Mi perfil',
-  '/verificar-telefono': 'Seguridad', '/instituciones/solicitar': 'Solicitudes institucionales' };
+const SECCION = { '/mi-espacio': 'Inicio', '/mis-postulaciones': 'Mis postulaciones', '/mi-perfil-voluntario': 'Mi perfil', '/instituciones/solicitar': 'Solicitudes institucionales' };
 const AREA = { voluntario: 'Mi espacio', institucion: 'Área institucional', admin: 'Administración' };
 
 // Marco de las páginas de cuenta. Mi espacio, Mis postulaciones y Mi perfil son solo de voluntariado;

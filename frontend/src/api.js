@@ -56,9 +56,6 @@ export const logout = () => authRequest('logout', { method: 'POST' });
 export const requestPasswordReset = (correo) => authRequest('solicitar-recuperacion', { method: 'POST', payload: { correo } });
 export const resetPassword = (token, password) => authRequest('restablecer-contrasena', { method: 'POST', payload: { token, password } });
 
-export const phoneStatus = () => authRequest('telefono/estado');
-export const requestPhoneCode = (telefono) => authRequest('telefono/solicitar-codigo', { method: 'POST', payload: { telefono } });
-export const verifyPhoneCode = (codigo) => authRequest('telefono/confirmar-codigo', { method: 'POST', payload: { codigo } });
 
 // Incremento 3: datos privados del voluntario.
 async function volunteerRequest(path, { method = 'GET', payload } = {}) {
@@ -168,7 +165,7 @@ export const createRepresentativeSeguimiento = (institutionId, jornadaId, payloa
 export const getEstadisticas = ({ signal } = {}) => publicGet('/api/estadisticas', signal);
 export const getJornadasHistoricas = ({ signal } = {}) => publicGet('/api/jornadas/historicas', signal);
 
-// Incremento 8: opciones de acceso (Google y modo de correo).
+// Incremento 8: modo de envío de correo.
 export const getProveedores = () => authRequest('proveedores');
 
 // Incremento 8: administracion general.

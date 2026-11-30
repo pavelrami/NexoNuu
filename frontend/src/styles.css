@@ -21,9 +21,9 @@
   --gray:var(--tinta-2); --border:var(--linea);
 
   /* Tipografía */
-  --font-head:'Plus Jakarta Sans','DM Sans',system-ui,sans-serif;
+  --font-head:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --font-acento:'Fraunces',Georgia,serif;
+  --font-acento:var(--font-body);
   --fs-h1:clamp(2.35rem,1.45rem + 3.3vw,4.05rem);
   --fs-h2:clamp(1.8rem,1.35rem + 1.8vw,2.85rem);
   --fs-h3:clamp(1.12rem,1.04rem + .35vw,1.32rem);

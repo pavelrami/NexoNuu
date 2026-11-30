@@ -17,7 +17,6 @@ import Registro from './pages/Registro.jsx';
 import VerificarCorreo from './pages/VerificarCorreo.jsx';
 import MiEspacio from './pages/MiEspacio.jsx';
 import PerfilVoluntario from './pages/PerfilVoluntario.jsx';
-import VerificarTelefono from './pages/VerificarTelefono.jsx';
 import OlvideContrasena from './pages/OlvideContrasena.jsx';
 import RestablecerContrasena from './pages/RestablecerContrasena.jsx';
 import CuentaShell, { IrAlPanel, SoloRepresentantes, SoloVoluntariado } from './components/panel/CuentaShell.jsx';
@@ -28,7 +27,7 @@ import { gsap, RM, initLenis, requestRefresh, safe, scrollToTop, watchLayout } f
 import './panel.css';
 
 // Rutas privadas que se muestran como panel (menú lateral, sin la cabecera pública).
-const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/verificar-telefono', '/instituciones/solicitar', '/panel-institucional', '/admin'];
+const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/instituciones/solicitar', '/panel-institucional', '/admin'];
 const esPanel = (p) => PANEL.some((r) => p === r || p.startsWith(`${r}/`));
 
 function Private({ children }) {
@@ -80,7 +79,6 @@ export default function App() {
       <Route path="/mi-espacio" element={<SoloVoluntariado><MiEspacio/></SoloVoluntariado>}/>
       <Route path="/mis-postulaciones" element={<SoloVoluntariado><MisPostulaciones/></SoloVoluntariado>}/>
       <Route path="/mi-perfil-voluntario" element={<SoloVoluntariado><PerfilVoluntario/></SoloVoluntariado>}/>
-      <Route path="/verificar-telefono" element={<VerificarTelefono/>}/>
       <Route path="/instituciones/solicitar" element={<SolicitarInstitucion/>}/>
     </Route>
     <Route path="/panel-institucional" element={<Private><SoloRepresentantes><PanelInstitucional/></SoloRepresentantes></Private>}/>

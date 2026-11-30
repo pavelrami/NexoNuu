@@ -20,7 +20,7 @@ const modulos = [
   { label: 'Informar', icon: 'info', copy: 'Reunir los programas públicos que ya existen para no duplicar esfuerzos.', estado: 'Disponible', a: '#programas' },
   { label: 'Conectar', icon: 'connect', copy: 'Perfiles de voluntariado con habilidades, disponibilidad y lenguas originarias.', estado: 'Disponible', to: '/voluntariado' },
   { label: 'Coordinar', icon: 'calendar', copy: 'Instituciones verificadas publican jornadas y deciden cada postulación.', estado: 'Disponible', to: '/instituciones' },
-  { label: 'Dar seguimiento', icon: 'follow', copy: 'Bitácora de coordinación por jornada, sin evaluar aprendizajes individuales.', estado: 'En demostración', to: '/seguimiento' },
+  { label: 'Dar seguimiento', icon: 'follow', copy: 'Bitácora de coordinación por jornada, sin evaluar aprendizajes individuales.', estado: 'Disponible', to: '/seguimiento' },
 ];
 
 const ladoInstitucion = [
@@ -111,7 +111,6 @@ export default function Home() {
   useMotion(ref, firma, []);
   useMotion(jRef, null, [proximas.fase]);
 
-  const todasDemo = stats && stats.jornadas_vigentes > 0 && stats.jornadas_vigentes === stats.jornadas_vigentes_demo;
 
   return <div className="home" ref={ref}>
     {/* ===== INICIO Portada ===== */}
@@ -268,7 +267,7 @@ export default function Home() {
         </div>
         {stats && <div className="nexo-vivo" data-reveal>
           <span className="vivo-punto" aria-hidden="true" />
-          <p><strong>El nexo hoy</strong> · datos en vivo de esta plataforma{todasDemo ? ' (las jornadas vigentes son de demostración)' : ''}</p>
+          <p><strong>El nexo hoy</strong> · datos en vivo de esta plataforma</p>
           <ul>
             <li><strong>{stats.jornadas_vigentes}</strong> {stats.jornadas_vigentes === 1 ? 'jornada vigente' : 'jornadas vigentes'}</li>
             <li><strong>{stats.instituciones_verificadas}</strong> {stats.instituciones_verificadas === 1 ? 'institución verificada' : 'instituciones verificadas'}</li>
@@ -286,7 +285,6 @@ export default function Home() {
         <div className="programas-cabeza">
           <span className="kicker" data-reveal>Informar · Lo que ya existe</span>
           <h2 data-split>Programas públicos que ya trabajan por la alfabetización.</h2>
-          <p data-reveal>Nexo Ñuu no reemplaza estos esfuerzos: los da a conocer y facilita que más personas se sumen.</p>
           <p className="aviso-convenio" data-reveal><Icon name="shield" size={18} /> Información pública citada como referencia. Nexo Ñuu no tiene convenio con estas instituciones.</p>
         </div>
         <ol className="programas-lista">

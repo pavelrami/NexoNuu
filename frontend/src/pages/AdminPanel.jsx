@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
@@ -199,7 +200,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
               <thead><tr><th scope="col">Fecha</th><th scope="col">Comunidad y jornada</th><th scope="col">Voluntarios</th><th scope="col">Estado</th></tr></thead>
               <tbody>{ultimasJ.map((j) => <tr key={j.id}>
                 <td data-label="Fecha" className="p-num">{fechaCorta(j.inicio)}<small>{hora(j.inicio)}</small></td>
-                <td className="p-celda-t"><strong>{j.municipio}</strong><small className="p-recorte">{j.titulo}</small><small>{j.institucion}{j.es_demo ? ' · demostración' : ''}</small></td>
+                <td className="p-celda-t"><strong>{j.municipio}</strong><small className="p-recorte">{j.titulo}</small><small>{nombreInstitucion(j.institucion)}</small></td>
                 <td data-label="Voluntarios" className="p-num">{j.aceptadas}/{j.cupo}<small>aceptados</small></td>
                 <td data-label="Estado"><EstadoJornada estado={j.estado} inicio={j.inicio} /></td>
               </tr>)}</tbody>
@@ -232,7 +233,6 @@ export default function AdminPanel({ inicial = 'resumen' }) {
               <li><i className={`p-semaforo${dbOk ? '' : ' p-semaforo--alerta'}`} aria-hidden="true" /><span>Base de datos: <strong>PostgreSQL {dbOk ? 'conectada' : salud.db === 'sin_configurar' ? 'sin configurar' : 'sin conexión'}</strong></span></li>
               <li><i className={`p-semaforo${apiOk ? '' : ' p-semaforo--alerta'}`} aria-hidden="true" /><span>API Nexo Ñuu: <strong>{apiOk ? 'activa' : 'no disponible'}</strong>{salud.ms != null ? ` · respondió en ${salud.ms} ms` : ''}</span></li>
               <li><i className={`p-semaforo${prov?.correo === 'bandeja' ? '' : ' p-semaforo--aviso'}`} aria-hidden="true" /><span>Correo: <strong>{!prov ? '—' : prov.correo === 'bandeja' ? 'llega a la bandeja' : 'solo en la terminal'}</strong></span></li>
-              <li><i className={`p-semaforo${prov?.google ? '' : ' p-semaforo--aviso'}`} aria-hidden="true" /><span>Acceso con Google: <strong>{!prov ? '—' : prov.google ? 'activo' : 'sin configurar'}</strong></span></li>
             </ul>
             {salud.cuando && <p className="p-nota">Comprobado a las {salud.cuando.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}.</p>}
           </Tarjeta>
@@ -342,7 +342,6 @@ export default function AdminPanel({ inicial = 'resumen' }) {
                   <span className="p-chips" style={{ marginTop: 6 }}>
                     {u.roles.map((r) => <Chip key={r} tono={ROLES[r]?.[1] || 'neutro'}>{ROLES[r]?.[0] || r}</Chip>)}
                     {u.correo_verificado ? <Chip tono="ok" icono="check">Correo verificado</Chip> : <Chip tono="aviso">Sin verificar</Chip>}
-                    {u.con_google && <Chip tono="neutro">Google</Chip>}
                     {u.estado === 'bloqueado' && <Estado value="bloqueado" />}
                   </span>
                   <small style={{ marginTop: 6 }}>Alta {fechaMedia(u.creado_en)} · último acceso {u.ultimo_acceso ? haceCuanto(u.ultimo_acceso) : 'sin registro'} · {plural(u.postulaciones, 'postulación', 'postulaciones')}</small>
@@ -379,8 +378,8 @@ export default function AdminPanel({ inicial = 'resumen' }) {
         {jornadasVis.length === 0 ? <Vacio icono="calendar" titulo="No hay jornadas en este filtro" />
           : jornadasVis.map((j) => <article className="p-item" key={j.id}>
             <div className="p-item-cab">
-              <div><h3>{j.titulo}</h3><p style={{ marginTop: 4 }}>{j.institucion} · {j.municipio}{j.region ? `, ${j.region}` : ''} · {fechaMedia(j.inicio)}</p></div>
-              <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} />{j.es_demo && <Chip tono="aviso">Demostración</Chip>}</span>
+              <div><h3>{j.titulo}</h3><p style={{ marginTop: 4 }}>{nombreInstitucion(j.institucion)} · {j.municipio}{j.region ? `, ${j.region}` : ''} · {fechaMedia(j.inicio)}</p></div>
+              <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} /></span>
             </div>
             <div className="p-jornada-stats" style={{ marginTop: 12 }}>
               <div className={Number(j.pendientes) ? 'is-alerta' : ''}><strong>{j.pendientes}</strong><small>Pendientes</small></div>

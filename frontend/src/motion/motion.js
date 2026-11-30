@@ -13,7 +13,10 @@ ScrollTrigger.config({ ignoreMobileResize: true });
 const mq = (query) => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   ? window.matchMedia(query).matches : false;
 
-export const RM = mq('(prefers-reduced-motion: reduce)');            // pidió menos movimiento
+// Vista sencilla: el sitio queda quieto para todas las personas (sin entradas, parallax ni
+// desplazamiento suave). Para volver a encender el movimiento, regresa esta línea a
+// mq('(prefers-reduced-motion: reduce)').
+export const RM = true;
 export const FINE = mq('(hover: hover) and (pointer: fine)');         // mouse o trackpad real
 export const SMALL = () => (typeof window !== 'undefined' ? window.innerWidth < 760 : false);
 

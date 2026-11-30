@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { phoneStatus, getVolunteerProfile, getVolunteerCatalogs, getJornadasConFiltros } from '../api.js';
+import { getVolunteerProfile, getVolunteerCatalogs, getJornadasConFiltros } from '../api.js';
 import { Icon } from '../components/Icons.jsx';
 import { claveRegion } from '../components/panel/MapaOaxaca.jsx';
 import MapaAlfabetizacion from '../components/panel/MapaAlfabetizacion.jsx';
@@ -21,15 +22,12 @@ export default function MiEspacio() {
   const roles = user?.roles || [];
   const esVoluntario = roles.includes('voluntario');
 
-  const [tel, setTel] = useState({ cargando: true, dato: null, error: '' });
   const [perfil, setPerfil] = useState({ cargando: esVoluntario, creado: false, dato: null, cat: null, error: '' });
   const [pub, setPub] = useState({ cargando: true, lista: [], error: '' });
   const ref = useRef(null);
 
   useEffect(() => {
     let ok = true;
-    phoneStatus().then((d) => ok && setTel({ cargando: false, dato: d, error: '' }))
-      .catch((e) => ok && setTel({ cargando: false, dato: null, error: e.message }));
     getJornadasConFiltros().then((r) => ok && setPub({ cargando: false, lista: r.jornadas, error: '' }))
       .catch((e) => ok && setPub({ cargando: false, lista: [], error: e.message }));
     if (esVoluntario) {
@@ -53,7 +51,6 @@ export default function MiEspacio() {
   const proxima = proximas[0];
   const comunidades = new Set(activas.map((p) => `${p.comunidad}|${p.municipio}`));
   const municipios = [...new Set(activas.map((p) => p.municipio))];
-  const telOk = Boolean(tel.dato?.telefonoVerificado);
 
   const dato = perfil.dato;
   const nombreDe = (lista, id) => lista?.find((x) => String(x.id) === String(id))?.nombre;
@@ -67,8 +64,7 @@ export default function MiEspacio() {
     ['Habilidades', habilidades.length > 0],
     ['Lenguas que hablas', lenguas.length > 0],
     ['Presentación personal', Boolean(dato?.biografia?.trim())],
-    ['Teléfono verificado', telOk],
-  ] : [['Correo verificado', true], ['Teléfono verificado', telOk]];
+  ] : [['Correo verificado', true]];
   const hechos = checks.filter((c) => c[1]).length;
   const pct = Math.round((hechos / checks.length) * 100);
 
@@ -101,7 +97,6 @@ export default function MiEspacio() {
         <Kpi icono="calendar" etiqueta="Jornadas vigentes" valor={pub.lista.length} sub="Publicadas por instituciones verificadas" />
         <Kpi icono="map" etiqueta="Regiones con jornadas" valor={Object.keys(conteo).length} sub="De las 8 regiones de Oaxaca" hilo={(Object.keys(conteo).length / 8) * 100} />
         <Kpi icono="mail" etiqueta="Correo" valor="Verificado" sub={user?.correo} />
-        <Kpi icono="phone" etiqueta="Teléfono" valor={telOk ? 'Verificado' : 'Pendiente'} sub={telOk ? tel.dato.telefono : 'Opcional, desde Seguridad'} />
       </>}
     </section>
 
@@ -120,9 +115,9 @@ export default function MiEspacio() {
               : <table className="p-tabla">
                 <thead><tr><th scope="col">Jornada</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
                 <tbody>{activas.slice(0, 4).map((p) => <tr key={p.id}>
-                  <td className="p-celda-t"><strong>{p.titulo}</strong><small>{p.institucion} · {p.comunidad}, {p.municipio}</small></td>
+                  <td className="p-celda-t"><strong>{p.titulo}</strong><small>{nombreInstitucion(p.institucion)} · {p.comunidad}, {p.municipio}</small></td>
                   <td data-label="Fecha" className="p-num">{fechaCorta(p.inicio)}<small>{hora(p.inicio)}</small></td>
-                  <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} />{p.esDemo && <Chip tono="neutro">Demostración</Chip>}</span></td>
+                  <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} /></span></td>
                   <td className="p-celda-accion"><Link className="p-link" to={`/jornadas/${p.jornadaId}`}>Ver jornada <Icon name="arrow" size={15} /></Link></td>
                 </tr>)}</tbody>
               </table>}
@@ -162,9 +157,6 @@ export default function MiEspacio() {
           <ul className="p-lista">
             <li><span className="p-icono-t"><Icon name="mail" size={18} /></span>
               <span className="p-lista-txt"><strong>Correo verificado</strong><small>{user?.correo}</small></span><Chip tono="ok">Listo</Chip></li>
-            <li><span className={`p-icono-t${telOk ? '' : ' p-icono-t--ocre'}`}><Icon name="phone" size={18} /></span>
-              <span className="p-lista-txt"><strong>Teléfono</strong><small>{tel.cargando ? 'Consultando…' : tel.error ? 'No se pudo consultar' : telOk ? tel.dato.telefono : 'Sin verificar (opcional)'}</small></span>
-              {telOk ? <Chip tono="ok">Verificado</Chip> : <span className="p-lista-acc"><Link className="btn btn-outline btn-sm" to="/verificar-telefono">Verificar</Link></span>}</li>
           </ul>
         </Tarjeta>
 
@@ -183,9 +175,9 @@ export default function MiEspacio() {
             <span className="p-fecha-tile" aria-hidden="true"><strong>{dia(j.inicio)}</strong><small>{mes(j.inicio)}</small></span>
             <div><h3>{j.titulo}</h3><p>{j.comunidad}, {j.municipio}{j.region ? ` · ${j.region}` : ''}</p></div>
           </div>
-          <p>{j.institucion} · {fechaHora(j.inicio)}</p>
+          <p>{nombreInstitucion(j.institucion)} · {fechaHora(j.inicio)}</p>
           <div className="p-reco-pie">
-            <span>{j.es_demo ? <Chip tono="aviso">Demostración</Chip> : cerca ? <Chip tono="menta" icono="pin">Cerca de tu comunidad</Chip> : 'Jornada vigente'}</span>
+            <span>{cerca ? <Chip tono="menta" icono="pin">Cerca de tu comunidad</Chip> : 'Jornada vigente'}</span>
             <Link className={`btn btn-sm ${i === 0 ? 'btn-primary' : 'btn-outline'}`} to={`/jornadas/${j.id}`}>{i === 0 ? 'Ver y postularme' : 'Ver detalles'}</Link>
           </div>
         </article>;

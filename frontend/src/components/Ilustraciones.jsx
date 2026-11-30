@@ -92,11 +92,11 @@ function EscenaAula({ id }) {
     <rect x="62" y="78" width="318" height="178" rx="12" fill={C.ocreOsc} />
     <rect x="72" y="88" width="298" height="158" rx="7" fill={C.verdeOsc} />
     <text x="221" y="168" textAnchor="middle" fontFamily="DM Sans, Arial, sans-serif" fontSize="46" fontWeight="500" letterSpacing="14" fill="#f2efe6" opacity=".92">A E I O U</text>
-    <text x="221" y="218" textAnchor="middle" fontFamily="Fraunces, Georgia, serif" fontStyle="italic" fontSize="32" fill={C.sol}>ñuu · pueblo</text>
+    <text x="221" y="218" textAnchor="middle" fontFamily="DM Sans, Arial, sans-serif" fontSize="32" fill={C.sol}>ñuu · pueblo</text>
     <path d="M150 232h142" stroke={C.sol} strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" />
     <g>{letras.map((l, i) => <g key={l} transform={`translate(${410 + (i % 3) * 52} ${88 + Math.floor(i / 3) * 56})`}>
       <rect width="42" height="44" rx="8" fill={[C.ocre, C.m2, C.terracota, C.menta, C.sol, C.m3][i]} />
-      <text x="21" y="31" textAnchor="middle" fontFamily="Plus Jakarta Sans, Arial, sans-serif" fontWeight="800" fontSize="22" fill={C.verdeOsc}>{l}</text>
+      <text x="21" y="31" textAnchor="middle" fontFamily="DM Sans, Arial, sans-serif" fontWeight="700" fontSize="22" fill={C.verdeOsc}>{l}</text>
     </g>)}</g>
     <rect x="410" y="210" width="146" height="96" rx="8" fill={C.m1} stroke={C.ocreOsc} strokeWidth="6" />
     <path d="M414 290c28-30 46-30 70-8 18-22 40-26 68 6v14H414z" fill={C.m3} />

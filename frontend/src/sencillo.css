@@ -1,0 +1,89 @@
+/* =========================================================
+   NEXO ÑUU · vista sencilla
+   Se carga al final y simplifica lo visual sin tocar funciones:
+   una sola tipografía, nada de movimiento decorativo y
+   formularios con el mismo estilo plano en todo el sitio.
+   ========================================================= */
+
+/* ---------- Una sola tipografía ---------- */
+:root{
+  --font-head:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-acento:var(--font-body);
+  --sombra-2:var(--sombra-1);
+  --t-hover:.15s;
+}
+.acento{font-family:inherit;font-style:normal;font-weight:inherit;letter-spacing:inherit;color:var(--verde-700)}
+.hero-title .acento{font-size:1em}
+
+/* ---------- Sin movimiento decorativo ---------- */
+*,*::before,*::after{animation:none!important}
+html{scroll-behavior:auto}
+.site-header{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--papel)}
+.site-header.is-hidden{translate:none}
+.btn:hover,.btn:active,.btn:hover svg,
+.j-card:hover,.j-card:hover .j-card-cover,
+.puerta:hover,.puerta:hover>svg:last-child,
+.funcion:hover .funcion-icono,
+.brand:hover .brand-mark,
+.region:hover,.chip-link:hover{translate:none;scale:none;rotate:none}
+.j-card:hover{box-shadow:var(--sombra-1)}
+.hero-nuu{filter:none}
+
+/* ---------- Formularios: un solo estilo plano ---------- */
+form input:not([type=radio]):not([type=checkbox]):not([type=range]),
+form select,form textarea,
+.panel-inst-picker select,.admin-action textarea{
+  width:100%;min-height:44px;padding:10px 12px;
+  border:1px solid var(--linea-2);border-radius:8px;
+  background:#fff;color:var(--tinta);
+  font:inherit;font-size:1rem;line-height:1.4;
+  box-shadow:none;transition:border-color .15s
+}
+form textarea,.admin-action textarea{min-height:96px;resize:vertical}
+form input:not([type=radio]):not([type=checkbox]):focus,
+form select:focus,form textarea:focus,
+.panel-inst-picker select:focus,.admin-action textarea:focus{
+  outline:2px solid var(--verde-600);outline-offset:1px;border-color:var(--verde-600);box-shadow:none
+}
+form input:disabled,form select:disabled,form textarea:disabled{background:var(--menta-50);color:var(--tinta-2)}
+form label,.volunteer-field label,.filtro-campo label,.panel-inst-form label,.panel-inst-manage label,.admin-action label{
+  font-size:.9rem;font-weight:600;color:var(--tinta)
+}
+form small,.volunteer-field small{font-size:.82rem;color:var(--tinta-2)}
+form input[type=radio],form input[type=checkbox]{width:18px;height:18px;accent-color:var(--verde-700);flex:none}
+
+/* Bloques de formulario sin sombras ni fondos de colores */
+.volunteer-section,.panel-inst-card,.filtros-jornadas,.admin-institution,.inst-form{
+  box-shadow:none;border:1px solid var(--linea);border-radius:12px;background:#fff
+}
+.filtros-jornadas{padding:20px}
+.volunteer-check{background:#fff;border-color:var(--linea);border-radius:8px}
+.volunteer-language-row,.panel-inst-manage,.panel-inst-follow-body,.admin-action{background:var(--papel);border-color:var(--linea);border-radius:10px}
+
+/* ---------- Pantallas de cuenta: una tarjeta centrada ---------- */
+.auth-wrap--simple{display:block;max-width:480px;padding-top:clamp(28px,5vw,56px);padding-bottom:clamp(48px,6vw,80px)}
+.auth-wrap--simple .auth-card2{padding:clamp(22px,4vw,36px);border-radius:14px;box-shadow:none}
+.auth-wrap--simple .auth-marca{font-size:1.25rem;margin-bottom:10px}
+.auth-wrap--simple .auth-marca .isotipo{width:28px;height:28px}
+.auth-wrap--simple .auth-card2 h1{font-size:1.6rem;font-weight:700;margin:4px 0 8px}
+.auth-form{gap:6px;margin:18px 0 12px}
+.auth-form label{margin-top:8px}
+.auth-form .btn{margin-top:14px}
+.btn-lg{min-height:48px;font-size:1rem}
+.btn-primary{box-shadow:none}
+.separador-o{margin-top:2px}
+
+/* Elección de participación: dos opciones simples, una debajo de otra */
+.rol-elegir{display:flex;flex-direction:column;gap:6px;margin:0}
+.rol-elegir label{padding:6px 0;border:0;border-radius:0;align-items:center}
+.rol-elegir label.is-on{background:transparent}
+.rol-elegir strong{display:inline;font-size:.95rem;font-weight:600}
+.rol-elegir small{display:inline;font-size:.85rem;margin-left:6px}
+.rol-elegir small::before{content:'· '}
+.rol-elegir input[type=radio]{margin:0!important}
+
+/* Aviso de "revisa tu correo" sin el rombo girado */
+.registro-icono{transform:none;border-radius:12px;width:48px;height:48px}
+.registro-icono svg{transform:none}
+.registro-enviado{background:var(--papel);border-color:var(--linea);border-radius:12px}

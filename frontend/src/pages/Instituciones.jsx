@@ -51,7 +51,6 @@ export default function Instituciones() {
       <div className="inst-hero-texto">
         <span className="eyebrow eyebrow--ocre" data-reveal><span className="eyebrow-dot" /> Tecnología con propósito comunitario</span>
         <h1 data-reveal>Espacio para <span className="subrayado" data-subraya>instituciones</span></h1>
-        <p className="page-intro" data-reveal>Una institución verificada puede publicar jornadas, consultar postulaciones y registrar seguimientos básicos. Todo empieza con una revisión que protege a las comunidades.</p>
         <div className="hero-actions" data-reveal>
           <Link className="btn btn-primary btn-lg" to={destino}>{user ? 'Registrar institución' : 'Iniciar sesión para registrar'} <Icon name="arrow" size={18} /></Link>
           <Link className="btn btn-outline btn-lg" to="/">Volver al inicio</Link>
@@ -79,7 +78,7 @@ export default function Instituciones() {
         <div className="seccion-cabeza">
           <span className="kicker" data-reveal>Panel institucional</span>
           <h2 data-split>Lo que una institución verificada puede hacer.</h2>
-          <p className="seccion-intro" data-reveal>Estas funciones ya existen en la plataforma. En esta etapa, la publicación opera con jornadas de demostración mientras se valida el proceso con instituciones reales.</p>
+          <p className="seccion-intro" data-reveal>Estas funciones ya están disponibles en la plataforma.</p>
         </div>
         <ul className="capacidades">
           {capacidades.map(([icon, t, d]) => <li key={t} data-reveal>

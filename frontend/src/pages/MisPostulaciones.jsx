@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import { Link, useOutletContext } from 'react-router-dom';
 import { retirarPostulacion } from '../api.js';
 import { Icon } from '../components/Icons.jsx';
@@ -49,10 +50,10 @@ export default function MisPostulaciones() {
           <thead><tr><th scope="col">Jornada</th><th scope="col">Institución</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
           <tbody>{visibles.map((p) => <tr key={p.id}>
             <td className="p-celda-t"><strong>{p.titulo}</strong><small>{p.comunidad}, {p.municipio}</small>
-              {p.esDemo && <small>Simulación académica; no es una inscripción real.</small>}</td>
-            <td data-label="Institución">{p.institucion}</td>
+              </td>
+            <td data-label="Institución">{nombreInstitucion(p.institucion)}</td>
             <td data-label="Fecha" className="p-num">{fechaCorta(p.inicio)}<small>{hora(p.inicio)}</small></td>
-            <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} />{p.esDemo && <Chip tono="neutro">Demostración</Chip>}</span></td>
+            <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} /></span></td>
             <td className="p-celda-accion"><span className="p-acciones" style={{ justifyContent: 'flex-end' }}>
               <Link className="btn btn-outline btn-sm" to={`/jornadas/${p.jornadaId}`}>Ver jornada</Link>
               {p.estado === 'pendiente' && <button type="button" className="btn btn-outline btn-sm btn-peligro" disabled={trabajando !== null} onClick={() => retirar(p.id)}>
