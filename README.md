@@ -36,9 +36,9 @@ Para que nadie se confunda sobre qué es y qué no es este sitio:
 
 | Recurso | Dirección |
 | --- | --- |
-| Sitio publicado | `https://xn--nexouu-zwa.tech/` |
-| Repositorio | `https://github.com/pavelrami/NexoNuu` |
-| Diseño en Figma | `https://www.figma.com/design/6t9hISGw9bZaNC9CUdA1rC/Nexo-Comunidad?node-id=0-1&t=cQw0nl7VjmvNQeaJ-1` |
+| Sitio publicado | https://xn--nexouu-zwa.tech/ |
+| Repositorio | https://github.com/pavelrami/NexoNuu |
+| Diseño en Figma | https://www.figma.com/design/6t9hISGw9bZaNC9CUdA1rC/Nexo-Comunidad?node-id=0-1&t=cQw0nl7VjmvNQeaJ-1 |
 
 Funciona en cualquier navegador actual, en computadora, tableta o teléfono. Requiere
 conexión a internet. No hay aplicación móvil nativa.
