@@ -3,17 +3,10 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { resendVerification } from '../api.js';
 import AuthLayout, { CampoPassword } from '../components/AuthLayout.jsx';
-import GoogleButton from '../components/GoogleButton.jsx';
 import { panelDe } from '../components/panel/navegacion.js';
 import { Icon } from '../components/Icons.jsx';
 
-const ERRORES_GOOGLE = {
-  google_no_configurado: 'El acceso con Google todavía no está configurado en el servidor. Usa tu correo y contraseña.',
-  google_cancelado: 'Cancelaste el acceso con Google.',
-  google_estado: 'La sesión con Google expiró. Inténtalo de nuevo.',
-  google_fallo: 'Google no pudo confirmar tu cuenta. Inténtalo de nuevo.',
-  google_correo: 'Tu cuenta de Google no tiene un correo válido.',
-  google_otra_cuenta: 'Ese correo ya está vinculado a otra cuenta de Google.',
+const ERRORES_ACCESO = {
   cuenta_bloqueada: 'Tu cuenta está bloqueada. Escribe a la administración de Nexo Ñuu.',
   base_no_disponible: 'El servicio no está disponible en este momento.',
 };
@@ -25,7 +18,7 @@ export default function Login() {
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(() => ERRORES_GOOGLE[params.get('error')] || '');
+  const [error, setError] = useState(() => ERRORES_ACCESO[params.get('error')] || '');
   const [needsEmail, setNeedsEmail] = useState(false);
   const [notice, setNotice] = useState('');
   if (loading) return <section className="container inner-page"><p role="status">Comprobando sesión…</p></section>;
@@ -43,12 +36,9 @@ export default function Login() {
     finally { setBusy(false); }
   }
   return <AuthLayout titulo="Iniciar sesión" subtitulo="Accede a tu cuenta para gestionar jornadas, voluntariado y seguimiento según tus permisos.">
-    <GoogleButton />
-    <form onSubmit={submit} className="auth-form auth-form--tras-google">
+    <form onSubmit={submit} className="auth-form">
       <label htmlFor="login-correo">Correo electrónico</label>
-      <div className="input-icono"><Icon name="mail" size={18} />
-        <input id="login-correo" type="email" autoComplete="username" required value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tu@correo.com" />
-      </div>
+      <input id="login-correo" type="email" autoComplete="username" required value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tu@correo.com" />
       <label htmlFor="login-password">Contraseña</label>
       <CampoPassword id="login-password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       <p className="auth-olvido"><Link to="/olvide-contrasena">¿Olvidaste tu contraseña?</Link></p>

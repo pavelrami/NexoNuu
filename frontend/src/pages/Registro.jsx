@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { register, resendVerification } from '../api.js';
 import AuthLayout, { CampoPassword } from '../components/AuthLayout.jsx';
-import GoogleButton, { useProveedores } from '../components/GoogleButton.jsx';
+import { useProveedores } from '../components/useProveedores.js';
 import { Icon } from '../components/Icons.jsx';
 
 export default function Registro() {
@@ -34,7 +34,6 @@ export default function Registro() {
   return <AuthLayout kicker="Conectar · Registro de voluntariado" titulo="Crear cuenta"
     subtitulo="Tu cuenta comienza con el rol voluntario. Usa un correo real: te enviaremos un enlace para activarla y sin confirmarlo no podrás entrar."
     panelTitulo="Participa en Nexo Ñuu" panelTexto="Registra tu cuenta, completa tu perfil y postúlate a jornadas de alfabetización en Oaxaca.">
-    {!sent && <GoogleButton texto="Registrarme con Google" />}
     {sent ? <div className="registro-enviado" role="status">
       <span className="registro-icono"><Icon name="mail" size={28} /></span>
       <h2>Revisa tu correo</h2>
@@ -43,7 +42,7 @@ export default function Registro() {
       {local && <p className="auth-muted">Estás en modo local: el enlace aparece en la terminal del backend.</p>}
       <button className="btn btn-outline" type="button" onClick={resend} disabled={busy}>{busy ? 'Enviando…' : 'Reenviar enlace de verificación'}</button>
       {error && <div className="auth-error" role="alert">{error}</div>}
-    </div> : <form onSubmit={submit} className="auth-form auth-form--tras-google">
+    </div> : <form onSubmit={submit} className="auth-form">
       <fieldset className="rol-elegir">
         <legend>¿Cómo quieres participar?</legend>
         <label className={form.rol === 'voluntariado' ? 'is-on' : ''}><input type="radio" name="rol" value="voluntariado" checked={form.rol === 'voluntariado'} onChange={update} /><span><strong>Voluntariado</strong><small>Te postulas a jornadas</small></span></label>
@@ -51,16 +50,11 @@ export default function Registro() {
       </fieldset>
       {form.rol === 'institucion' && <p className="auth-muted rol-nota">Por seguridad, toda cuenta empieza como voluntariado. Después de confirmar tu correo, solicitas el registro de tu institución y la administración la verifica.</p>}
       <label htmlFor="registro-nombre">Nombre completo</label>
-      <div className="input-icono"><Icon name="user" size={18} />
-        <input id="registro-nombre" name="nombre" autoComplete="name" required minLength={2} maxLength={140} value={form.nombre} onChange={update} disabled={busy} />
-      </div>
+      <input id="registro-nombre" name="nombre" autoComplete="name" required minLength={2} maxLength={140} value={form.nombre} onChange={update} disabled={busy} />
       <label htmlFor="registro-correo">Correo electrónico</label>
-      <div className="input-icono"><Icon name="mail" size={18} />
-        <input id="registro-correo" name="correo" type="email" autoComplete="email" required maxLength={254} value={form.correo} onChange={update} disabled={busy} placeholder="tu@correo.com" />
-      </div>
+      <input id="registro-correo" name="correo" type="email" autoComplete="email" required maxLength={254} value={form.correo} onChange={update} disabled={busy} placeholder="tu@correo.com" />
       <label htmlFor="registro-password">Contraseña</label>
       <CampoPassword id="registro-password" name="password" autoComplete="new-password" required minLength={12} maxLength={128} value={form.password} onChange={update} disabled={busy} aria-describedby="pass-ayuda" />
-      <div className="pass-medidor" aria-hidden="true"><span style={{ width: `${Math.min(100, (largo / 12) * 100)}%` }} className={largo >= 12 ? 'ok' : ''} /></div>
       <small id="pass-ayuda">{largo >= 12 ? 'Longitud suficiente.' : `Usa al menos 12 caracteres (llevas ${largo}).`} No reutilices contraseñas de otras cuentas.</small>
       <label htmlFor="registro-confirmar">Confirmar contraseña</label>
       <CampoPassword id="registro-confirmar" name="confirmar" autoComplete="new-password" required minLength={12} maxLength={128} value={form.confirmar} onChange={update} disabled={busy} aria-describedby="confirmar-ayuda" />

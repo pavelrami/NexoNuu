@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { requestPasswordReset } from '../api.js';
 import AuthLayout from '../components/AuthLayout.jsx';
-import { useProveedores } from '../components/GoogleButton.jsx';
+import { useProveedores } from '../components/useProveedores.js';
 import { Icon } from '../components/Icons.jsx';
 
 export default function OlvideContrasena() {
@@ -28,13 +28,10 @@ export default function OlvideContrasena() {
       <button type="button" className="btn btn-outline" onClick={() => setMessage('')}>Usar otro correo</button>
     </div> : <form onSubmit={submit} className="auth-form">
       <label htmlFor="recuperar-correo">Correo electrónico</label>
-      <div className="input-icono"><Icon name="mail" size={18} />
-        <input id="recuperar-correo" type="email" autoComplete="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tu@correo.com" />
-      </div>
+      <input id="recuperar-correo" type="email" autoComplete="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tu@correo.com" />
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>{busy ? 'Enviando…' : <>Enviarme el enlace <Icon name="arrow" size={18} /></>}</button>
     </form>}
     <p className="auth-switch"><Link to="/iniciar-sesion">Volver a iniciar sesión</Link></p>
-    <small className="auth-legal">Si entraste con Google y nunca creaste contraseña, este enlace te permite crear una.</small>
   </AuthLayout>;
 }

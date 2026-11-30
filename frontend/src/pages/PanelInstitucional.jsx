@@ -244,7 +244,7 @@ export default function PanelInstitucional() {
                 <thead><tr><th scope="col">Jornada y estado</th><th scope="col">Voluntarios</th><th scope="col">Por revisar</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
                 <tbody>{vivas.slice(0, 6).map((j) => <tr key={j.id}>
                   <td className="p-celda-t"><strong>{j.titulo}</strong><small>{j.comunidad} · {j.region || j.municipio}</small>
-                    <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} />{j.es_demo && <Chip tono="neutro">Demo</Chip>}</span></td>
+                    <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} /></span></td>
                   <td data-label="Voluntarios" className="p-num">{j.aceptadas}/{j.cupo}<small>aceptadas</small></td>
                   <td data-label="Por revisar" className="p-num">{j.pendientes}<small>{Number(j.pendientes) === 1 ? 'pendiente' : 'pendientes'}</small></td>
                   <td className="p-celda-accion"><Link className="p-link" to={`${BASE}?vista=jornadas&j=${j.id}`}>Gestionar <Icon name="arrow" size={14} /></Link></td>
@@ -302,7 +302,7 @@ export default function PanelInstitucional() {
         : <div className="p-jornadas">{visiblesJ.map((j) => <article key={j.id} id={`jornada-${j.id}`} className={`p-jornada${String(j.id) === jFoco ? ' is-foco' : ''}`} data-panel-card>
           <div className="p-jornada-cab">
             <h3>{j.titulo}</h3>
-            <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} />{j.es_demo && <Chip tono="aviso">Demostración</Chip>}</span>
+            <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} /></span>
           </div>
           <p className="p-jornada-meta">
             <span><Icon name="pin" size={15} />{j.comunidad}, {j.municipio}{j.region ? ` · ${j.region}` : ''}</span>
@@ -319,7 +319,7 @@ export default function PanelInstitucional() {
               <Icon name="users" size={15} /> Ver postulaciones ({j.total_postulaciones})</Link>}
             {j.estado === 'publicada' && <Link className="btn btn-outline btn-sm" to={`/jornadas/${j.id}`}>Ver ficha pública</Link>}
           </div>
-          {!j.gestionable && <p className="p-nota">Jornada de demostración: se gestiona cuando el servidor tiene activo el modo demo.</p>}
+          {!j.gestionable && <p className="p-nota">Esta jornada no se puede modificar desde aquí.</p>}
           <JornadaGestion key={`lifecycle-${j.id}-${String(j.id) === jFoco}`} jornada={j} institucionId={selected} comunidades={comunidades}
             abiertoInicial={String(j.id) === jFoco} onUpdated={() => refresh(selected)} onError={setError} onSuccess={setSuccess} />
         </article>)}</div>}
@@ -393,7 +393,6 @@ export default function PanelInstitucional() {
             </div>
             <label htmlFor="j-cupo">Cupo de personas voluntarias *</label>
             <input id="j-cupo" type="number" min={1} max={500} required value={form.cupo} onChange={(e) => update('cupo', e.target.value)} />
-            {modoDemo && <label className="panel-inst-check"><input type="checkbox" checked={form.esDemo} onChange={(e) => update('esDemo', e.target.checked)} /> Es una jornada de demostración (se mostrará con esa etiqueta)</label>}
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar borrador'}</button>
           </form>
         </Tarjeta>
