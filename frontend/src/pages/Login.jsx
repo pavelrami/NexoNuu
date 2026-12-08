@@ -6,10 +6,19 @@ import AuthLayout, { CampoPassword } from '../components/AuthLayout.jsx';
 import { panelDe } from '../components/panel/navegacion.js';
 import { Icon } from '../components/Icons.jsx';
 
+// Motivos con los que Google regresa a esta pantalla (equivalen al 403 de RN-14: no se crea sesión).
 const ERRORES_ACCESO = {
   cuenta_bloqueada: 'Tu cuenta está bloqueada. Escribe a la administración de Nexo Ñuu.',
   base_no_disponible: 'El servicio no está disponible en este momento.',
+  institucion_en_revision: 'Tu solicitud está en revisión. Te avisaremos por correo cuando la administración la autorice.',
+  institucion_sin_acceso: 'La cuenta de esta institución no tiene acceso. Si crees que es un error, escribe a la administración.',
+  cuenta_sin_rol: 'Tu cuenta no tiene permisos para entrar. Escribe a la administración de Nexo Ñuu.',
+  correo_pendiente: 'Verifica tu correo electrónico antes de entrar.',
+  google_otra_cuenta: 'Ese correo ya está vinculado con otra cuenta de Google.',
+  google_cancelado: 'Cancelaste el acceso con Google.',
+  google_fallo: 'No se pudo completar el acceso con Google. Intenta de nuevo.',
 };
+const EN_REVISION = new Set(['INSTITUCION_EN_REVISION', 'INSTITUCION_SIN_ACCESO']);
 
 export default function Login() {
   const navigate = useNavigate();
@@ -21,12 +30,13 @@ export default function Login() {
   const [error, setError] = useState(() => ERRORES_ACCESO[params.get('error')] || '');
   const [needsEmail, setNeedsEmail] = useState(false);
   const [notice, setNotice] = useState('');
+  const [revision, setRevision] = useState(false);
   if (loading) return <section className="container inner-page"><p role="status">Comprobando sesión…</p></section>;
   if (user) return <Navigate to={panelDe(user)} replace/>;
   async function submit(event) {
-    event.preventDefault(); setBusy(true); setError(''); setNotice(''); setNeedsEmail(false);
+    event.preventDefault(); setBusy(true); setError(''); setNotice(''); setNeedsEmail(false); setRevision(false);
     try { const u = await login(correo, password); setPassword(''); navigate(panelDe(u), { replace: true }); }
-    catch (e) { setError(e.message); setNeedsEmail(e.code === 'CORREO_PENDIENTE'); }
+    catch (e) { setError(e.message); setNeedsEmail(e.code === 'CORREO_PENDIENTE'); setRevision(EN_REVISION.has(e.code)); }
     finally { setBusy(false); }
   }
   async function resend() {
@@ -42,7 +52,7 @@ export default function Login() {
       <label htmlFor="login-password">Contraseña</label>
       <CampoPassword id="login-password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       <p className="auth-olvido"><Link to="/olvide-contrasena">¿Olvidaste tu contraseña?</Link></p>
-      {error && <div className="auth-error" role="alert">{error}</div>}
+      {error && <div className={revision ? 'auth-info' : 'auth-error'} role="alert">{error}</div>}
       {notice && <div className="auth-success" role="status">{notice}</div>}
       <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>{busy ? 'Ingresando…' : <>Entrar a la plataforma <Icon name="arrow" size={18} /></>}</button>
     </form>

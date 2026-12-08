@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
-import { readCookie, tokenHash } from '../lib/security.js';
+import { exigirSesion } from './sesion.js';
 import { limitRequests, sameOriginWrite } from '../lib/limits.js';
 import { normalizeVolunteerProfile } from '../lib/volunteerValidation.js';
 
@@ -12,33 +12,8 @@ router.use((_req, res, next) => {
 });
 
 // La autorización se hace SIEMPRE en el backend, a partir de la cookie.
-router.use(async (req, res, next) => {
-  const raw = readCookie(req.get('cookie') || '');
-  if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) {
-    return res.status(401).json({ code: 'SIN_SESION', message: 'Inicia sesión para continuar.' });
-  }
-  try {
-    const result = await pool.query(`
-      SELECT u.id
-      FROM sesiones_usuario s
-      JOIN usuarios u ON u.id = s.usuario_id
-      WHERE s.token_hash = $1
-        AND s.revocado_en IS NULL AND s.expira_en > now()
-        AND u.estado = 'activo' AND u.correo_verificado_en IS NOT NULL
-        AND EXISTS (
-          SELECT 1 FROM usuario_rol ur
-          JOIN roles r ON r.id = ur.rol_id
-          WHERE ur.usuario_id = u.id AND r.codigo = 'voluntario'
-        )
-    `, [tokenHash(raw)]);
-    if (!result.rowCount) return res.status(403).json({ code: 'ACCESO_DENEGADO', message: 'No tienes una sesión válida con rol de voluntario.' });
-    req.volunteerId = result.rows[0].id;
-    return next();
-  } catch (error) {
-    console.error('Error de permisos de voluntariado:', error.code || error.message);
-    return res.status(500).json({ code: 'PERMISOS_FALLIDOS', message: 'No fue posible verificar tus permisos.' });
-  }
-});
+// Sesión vigente de una cuenta con acceso (RN-14) y con el rol voluntario: 401 sin sesión, 403 sin permiso.
+router.use(exigirSesion({ rol: 'voluntario' }), (req, _res, next) => { req.volunteerId = req.cuenta.id; next(); });
 router.use((req, res, next) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? sameOriginWrite(req, res, next) : next());
 
 router.get('/catalogos', async (_req, res) => {

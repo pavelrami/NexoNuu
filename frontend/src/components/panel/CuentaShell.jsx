@@ -7,17 +7,16 @@ import PanelLayout from './PanelLayout.jsx';
 import { primerNombre } from './piezas.jsx';
 import { navAdmin, navInstitucion, navVoluntariado, panelDe, rolPrincipal } from './navegacion.js';
 
-const SECCION = { '/mi-espacio': 'Inicio', '/mis-postulaciones': 'Mis postulaciones', '/mi-perfil-voluntario': 'Mi perfil', '/instituciones/solicitar': 'Solicitudes institucionales' };
+const SECCION = { '/mi-espacio': 'Inicio', '/mis-postulaciones': 'Mis postulaciones', '/mi-perfil-voluntario': 'Mi perfil' };
 const AREA = { voluntario: 'Mi espacio', institucion: 'Área institucional', admin: 'Administración' };
 
-// Marco de las páginas de cuenta. Mi espacio, Mis postulaciones y Mi perfil son solo de voluntariado;
-// Seguridad y Solicitudes institucionales se muestran dentro del panel del rol de cada persona.
+// Marco de las páginas de cuenta. Mi espacio, Mis postulaciones y Mi perfil son solo de voluntariado.
 export default function CuentaShell() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const rol = rolPrincipal(user);
-  const esVoluntario = rol === 'voluntario' && (user?.roles?.includes('voluntario') ?? false);
+  const esVoluntario = rol === 'voluntario';
   const [post, setPost] = useState({ cargando: esVoluntario, error: '', filas: [] });
 
   const recargar = useCallback(async () => {
@@ -32,7 +31,7 @@ export default function CuentaShell() {
 
   const pendientes = post.filas.filter((p) => p.estado === 'pendiente').length;
   const seccion = SECCION[pathname] || 'Inicio';
-  const comun = { titulo: `Hola, ${primerNombre(user?.nombre)}`, migas: [AREA[rol], seccion] };
+  const comun = { titulo: `Hola, ${primerNombre(user?.nombre)}`, migas: [AREA[rol] || 'Mi cuenta', seccion] };
 
   if (rol === 'institucion') {
     return <PanelLayout rol="institucion" nav={navInstitucion()} {...comun}

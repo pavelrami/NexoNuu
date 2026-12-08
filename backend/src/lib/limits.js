@@ -22,3 +22,10 @@ export function sameOriginWrite(req, res, next) {
   }
   next();
 }
+
+// Solo para pruebas de integración: vacía el conteo en memoria entre casos.
+// El límite sigue activo en producción; nada en la aplicación llama a esta función.
+export function reiniciarLimitesParaPruebas() {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Solo disponible con NODE_ENV=test');
+  hits.clear();
+}

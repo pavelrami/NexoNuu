@@ -12,3 +12,10 @@ test('rechaza URL con credenciales',()=>assert.equal(normalizeInstitutionRequest
 test('permite sitio web vacio',()=>assert.equal(normalizeInstitutionRequest({...valid,sitioWeb:''}).ok,true));
 test('rechaza datos que no son texto',()=>assert.equal(normalizeInstitutionRequest({...valid,nombre:{}}).ok,false));
 test('rechaza descripcion demasiado corta',()=>assert.equal(normalizeInstitutionRequest({...valid,descripcion:'No'}).ok,false));
+import { normalizarCluni } from '../src/lib/institucionValidation.js';
+test('CLUNI opcional: solo se limita la longitud y los caracteres', () => {
+  assert.deepEqual(normalizarCluni(''), { ok: true, value: null });
+  assert.equal(normalizarCluni(' abc0712140901d ').value, 'ABC0712140901D');
+  assert.equal(normalizarCluni('X'.repeat(21)).ok, false);
+  assert.equal(normalizarCluni('<script>').ok, false);
+});

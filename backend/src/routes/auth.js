@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
-import { clearSessionCookie, hashPassword, makeToken, normalizeEmail, readCookie, sessionCookie, SESSION_MS, tokenHash, validEmail, validPassword, verifyPassword } from '../lib/security.js';
+import { clearSessionCookie, hashPassword, makeToken, normalizeEmail, PASSWORD_MAX, PASSWORD_MIN, readCookie, sessionCookie, tokenHash, validEmail, validPassword, verifyPassword } from '../lib/security.js';
 import { limitRequests, sameOriginWrite } from '../lib/limits.js';
 import { sendVerificationEmail, sendPasswordResetEmail, emailConfigurado } from '../services/email.js';
 import { dominioRecibeCorreo } from '../lib/emailDomain.js';
 import { googleConfigurado } from './google.js';
+import { AVISO_VERSION, validarAceptacionesRegistro } from '../lib/aceptaciones.js';
+import { normalizeInstitutionRequest, normalizarCluni } from '../lib/institucionValidation.js';
+import { accesoDe, cuentaPorCorreo, cuentaPorSesion, exigirSesion, pendientesDe, usuarioPublico } from './sesion.js';
 
 const auth = Router();
 auth.use((_req, res, next) => {
@@ -18,6 +21,22 @@ const loginLimit = limitRequests({ prefix: 'login', max: 15, windowMs: 15 * 60_0
 const emailLimit = limitRequests({ prefix: 'correo', max: 4, windowMs: 60 * 60_000 });
 const genericMessage = 'Si la cuenta puede recibir un enlace, se enviarán instrucciones de verificación.';
 const correoReal = () => (process.env.EMAIL_MODE || 'console') !== 'console';
+const datosInvalidos = `Indica un nombre de 2 a 140 caracteres, un correo válido y una contraseña de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres.`;
+const correoRegistrado = { code: 'CORREO_REGISTRADO', message: 'Ya existe una cuenta con ese correo. Inicia sesión o usa “¿Olvidaste tu contraseña?”.' };
+// En las pruebas automáticas no se consulta el DNS: el correo se confirma igual con el enlace.
+const comprobarDominio = (correo) => (process.env.NODE_ENV === 'test' ? Promise.resolve({ ok: true }) : dominioRecibeCorreo(correo));
+const nombreValido = (nombre) => typeof nombre === 'string' && nombre.trim().length >= 2 && nombre.trim().length <= 140;
+const enviarVerificacion = async (res, correo, token, nombre, mensajeExtra = '') => {
+  try {
+    await sendVerificationEmail(correo, token, nombre);
+    return res.status(201).json({ message: (correoReal()
+      ? `Cuenta creada. Te enviamos un enlace a ${correo}: ábrelo para confirmar tu correo (revisa también la carpeta de spam).`
+      : 'Cuenta creada. En modo local el enlace de verificación aparece en la terminal del backend.') + mensajeExtra, requiereVerificacion: true });
+  } catch (error) {
+    console.error('Error al enviar correo de verificacion:', error.message);
+    return res.status(201).json({ message: `Cuenta creada, pero no se pudo enviar la verificación. Utiliza Reenviar correo cuando el servicio esté disponible.${mensajeExtra}`, requiereVerificacion: true, envioPendiente: true });
+  }
+};
 
 // Qué opciones de acceso están disponibles en este servidor (sin revelar secretos).
 auth.get('/proveedores', (_req, res) => {
@@ -32,36 +51,36 @@ async function createEmailToken(client, userId) {
   return token;
 }
 
+// Registro de voluntariado (RN-19, RN-27): exige declarar 18 años o más y aceptar el aviso de privacidad.
 auth.post('/registro', registrationLimit, async (req, res) => {
   const { nombre, correo, password } = req.body || {};
   const email = normalizeEmail(correo);
-  if (typeof nombre !== 'string' || nombre.trim().length < 2 || nombre.trim().length > 140 || !validEmail(email) || !validPassword(password)) {
-    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: 'Indica un nombre de 2 a 140 caracteres, correo válido y contraseña de 12 a 128 caracteres.' });
+  if (!nombreValido(nombre) || !validEmail(email) || !validPassword(password)) {
+    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: datosInvalidos });
   }
+  const aceptado = validarAceptacionesRegistro(req.body, 'voluntariado');
+  if (!aceptado.ok) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: aceptado.message });
   // Primero el duplicado: es el mensaje más útil para quien ya tiene cuenta.
   const yaExiste = await pool.query('SELECT 1 FROM usuarios WHERE lower(correo)=$1 LIMIT 1', [email]).catch(() => ({ rowCount: 0 }));
-  if (yaExiste.rowCount) {
-    return res.status(409).json({ code: 'CORREO_REGISTRADO', message: 'Ya existe una cuenta con ese correo. Inicia sesión o usa “¿Olvidaste tu contraseña?”.' });
-  }
+  if (yaExiste.rowCount) return res.status(409).json(correoRegistrado);
   // Solo correos que existen: el dominio debe recibir correo y después se confirma el buzón con un enlace.
-  const dominio = await dominioRecibeCorreo(email);
+  const dominio = await comprobarDominio(email);
   if (!dominio.ok) {
     return res.status(400).json({ code: 'CORREO_INEXISTENTE', message: 'Ese correo no puede recibir mensajes: el dominio no existe o no tiene buzones. Revisa que esté bien escrito.' });
   }
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({ code: 'BASE_NO_DISPONIBLE', message: 'No es posible conectar a PostgreSQL.' });
-  let token, userId;
+  let token;
   try {
     const passwordHash = await hashPassword(password);
     await client.query('BEGIN');
     const previous = await client.query('SELECT id FROM usuarios WHERE lower(correo) = $1 LIMIT 1', [email]);
-    if (previous.rowCount) {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ code: 'CORREO_REGISTRADO', message: 'Ya existe una cuenta con ese correo. Inicia sesión o usa “¿Olvidaste tu contraseña?”.' });
-    }
-    const inserted = await client.query(`INSERT INTO usuarios (nombre, correo, password_hash, estado)
-      VALUES ($1, $2, $3, 'activo') RETURNING id`, [nombre.trim(), email, passwordHash]);
-    userId = inserted.rows[0].id;
+    if (previous.rowCount) { await client.query('ROLLBACK'); return res.status(409).json(correoRegistrado); }
+    // La versión del aviso la pone el servidor (AVISO_VERSION), no el navegador.
+    const inserted = await client.query(`INSERT INTO usuarios (nombre, correo, password_hash, estado, tipo_registro,
+        mayor_edad_declarada_en, aviso_version, aviso_aceptado_en)
+      VALUES ($1, $2, $3, 'activo', 'voluntariado', now(), $4, now()) RETURNING id`, [nombre.trim(), email, passwordHash, AVISO_VERSION]);
+    const userId = inserted.rows[0].id;
     const roles = await client.query(`INSERT INTO usuario_rol (usuario_id, rol_id)
       SELECT $1, id FROM roles WHERE codigo = 'voluntario' RETURNING rol_id`, [userId]);
     if (!roles.rowCount) throw new Error('Falta aplicar la migracion 001: rol voluntario');
@@ -69,19 +88,65 @@ auth.post('/registro', registrationLimit, async (req, res) => {
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
-    if (error.code === '23505') return res.status(409).json({ code: 'CORREO_REGISTRADO', message: 'Ya existe una cuenta con ese correo. Inicia sesión o usa “¿Olvidaste tu contraseña?”.' });
+    if (error.code === '23505') return res.status(409).json(correoRegistrado);
     console.error('Error de registro:', error.code || error.message);
-    return res.status(500).json({ code: 'REGISTRO_FALLIDO', message: 'No fue posible crear la cuenta. Comprueba la migración de autenticación.' });
+    return res.status(500).json({ code: 'REGISTRO_FALLIDO', message: 'No fue posible crear la cuenta. Intenta más tarde.' });
   } finally { client.release(); }
-  try {
-    await sendVerificationEmail(email, token, nombre.trim());
-    return res.status(201).json({ message: correoReal()
-      ? `Cuenta creada. Te enviamos un enlace a ${email}: ábrelo para activar tu cuenta (revisa también la carpeta de spam).`
-      : 'Cuenta creada. En modo local el enlace de verificación aparece en la terminal del backend.', requiereVerificacion: true });
-  } catch (error) {
-    console.error('Error al enviar correo de verificacion:', error.message);
-    return res.status(201).json({ message: 'Cuenta creada, pero no se pudo enviar la verificación. Utiliza Reenviar correo cuando el servicio esté disponible.', requiereVerificacion: true, envioPendiente: true });
+  return enviarVerificacion(res, email, token, nombre.trim());
+});
+
+// Registro de institución (RF-23, DEC-01). Proceso separado: la cuenta nace SIN ningún rol y la
+// institución queda pendiente. Nadie entra con esta cuenta hasta que la administración la autoriza.
+auth.post('/registro-institucion', limitRequests({ prefix: 'registro-institucion', max: 5, windowMs: 60 * 60_000 }), async (req, res) => {
+  const { nombre, correo, password } = req.body || {};
+  const email = normalizeEmail(correo);
+  if (!nombreValido(nombre) || !validEmail(email) || !validPassword(password)) {
+    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: datosInvalidos });
   }
+  const org = normalizeInstitutionRequest(req.body?.institucion);
+  if (!org.ok) return res.status(400).json({ code: 'DATOS_INVALIDOS', message: org.message });
+  const cluni = normalizarCluni(req.body?.institucion?.cluni);
+  if (!cluni.ok) return res.status(400).json({ code: 'DATOS_INVALIDOS', message: cluni.message });
+  const aceptado = validarAceptacionesRegistro(req.body, 'institucion');
+  if (!aceptado.ok) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: aceptado.message });
+  const yaExiste = await pool.query('SELECT 1 FROM usuarios WHERE lower(correo)=$1 LIMIT 1', [email]).catch(() => ({ rowCount: 0 }));
+  if (yaExiste.rowCount) return res.status(409).json(correoRegistrado);
+  const dominio = await comprobarDominio(email);
+  if (!dominio.ok) {
+    return res.status(400).json({ code: 'CORREO_INEXISTENTE', message: 'Ese correo no puede recibir mensajes: el dominio no existe o no tiene buzones. Revisa que esté bien escrito.' });
+  }
+  const client = await pool.connect().catch(() => null);
+  if (!client) return res.status(503).json({ code: 'BASE_NO_DISPONIBLE', message: 'No es posible conectar a PostgreSQL.' });
+  let token;
+  try {
+    const passwordHash = await hashPassword(password);
+    await client.query('BEGIN');
+    // Bloqueos de transacción: evitan dos altas simultáneas con el mismo correo o el mismo nombre de institución.
+    await client.query('SELECT pg_advisory_xact_lock(51803, hashtext($1::text))', [email]);
+    await client.query('SELECT pg_advisory_xact_lock(51802, hashtext(lower($1::text)))', [org.value.nombre]);
+    const previous = await client.query('SELECT id FROM usuarios WHERE lower(correo) = $1 LIMIT 1', [email]);
+    if (previous.rowCount) { await client.query('ROLLBACK'); return res.status(409).json(correoRegistrado); }
+    const repetida = await client.query('SELECT id FROM instituciones WHERE lower(nombre)=lower($1) LIMIT 1', [org.value.nombre]);
+    if (repetida.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ code: 'INSTITUCION_EXISTENTE', message: 'Ya existe una institución registrada con ese nombre. Si la representas, escribe a la administración.' });
+    }
+    const usuario = await client.query(`INSERT INTO usuarios (nombre, correo, password_hash, estado, tipo_registro, aviso_version, aviso_aceptado_en)
+      VALUES ($1, $2, $3, 'activo', 'institucion', $4, now()) RETURNING id`, [nombre.trim(), email, passwordHash, AVISO_VERSION]);
+    const { nombre: nombreOrg, tipo, descripcion, sitioWeb } = org.value;
+    const institucion = await client.query(`INSERT INTO instituciones (nombre, tipo, descripcion, sitio_web, cluni, estado_verificacion)
+      VALUES ($1,$2,$3,$4,$5,'pendiente') RETURNING id`, [nombreOrg, tipo, descripcion, sitioWeb, cluni.value]);
+    await client.query(`INSERT INTO institucion_usuario (institucion_id, usuario_id, estado) VALUES ($1,$2,'pendiente')`,
+      [institucion.rows[0].id, usuario.rows[0].id]);
+    token = await createEmailToken(client, usuario.rows[0].id);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (error.code === '23505') return res.status(409).json(correoRegistrado);
+    console.error('Error de registro institucional:', error.code || error.message);
+    return res.status(500).json({ code: 'REGISTRO_FALLIDO', message: 'No fue posible registrar la institución. Intenta más tarde.' });
+  } finally { client.release(); }
+  return enviarVerificacion(res, email, token, nombre.trim(), ' Después espera la autorización de la administración: te avisaremos por correo.');
 });
 
 auth.post('/reenviar-verificacion', emailLimit, async (req, res) => {
@@ -138,20 +203,21 @@ auth.post('/verificar-correo', limitRequests({ prefix: 'verificar', max: 20, win
 auth.post('/login', loginLimit, async (req, res) => {
   const email = normalizeEmail(req.body?.correo);
   const password = req.body?.password;
-  if (!validEmail(email) || typeof password !== 'string' || password.length > 128) return res.status(401).json({ code: 'CREDENCIALES_INVALIDAS', message: 'Correo o contraseña incorrectos.' });
+  const incorrecto = { code: 'CREDENCIALES_INVALIDAS', message: 'Correo o contraseña incorrectos.' };
+  // RNF-08: aquí no se revisa la longitud mínima, para que las contraseñas anteriores sigan funcionando.
+  if (!validEmail(email) || typeof password !== 'string' || password.length > PASSWORD_MAX) return res.status(401).json(incorrecto);
   try {
-    const result = await pool.query('SELECT id, nombre, correo, password_hash, estado, correo_verificado_en FROM usuarios WHERE correo = $1', [email]);
-    const user = result.rows[0];
-    if (!user || !(await verifyPassword(password, user.password_hash)) || user.estado !== 'activo') {
-      return res.status(401).json({ code: 'CREDENCIALES_INVALIDAS', message: 'Correo o contraseña incorrectos.' });
-    }
-    if (!user.correo_verificado_en) return res.status(403).json({ code: 'CORREO_PENDIENTE', message: 'Verifica tu correo electrónico antes de entrar.' });
+    const cuenta = await cuentaPorCorreo(pool, email);
+    // Con contraseña incorrecta la respuesta es siempre la misma: no revela si la cuenta existe ni su estado.
+    if (!cuenta || !(await verifyPassword(password, cuenta.password_hash)) || cuenta.estado !== 'activo') return res.status(401).json(incorrecto);
+    // RN-14: la misma regla que Google y /me. Si no puede entrar, no se crea sesión.
+    const acceso = accesoDe(cuenta);
+    if (!acceso.ok) return res.status(acceso.status).json({ code: acceso.code, message: acceso.message });
     const token = makeToken();
     await pool.query(`INSERT INTO sesiones_usuario (usuario_id, token_hash, expira_en)
-      VALUES ($1, $2, now() + INTERVAL '7 days')`, [user.id, tokenHash(token)]);
-    const roles = await pool.query('SELECT r.codigo FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1', [user.id]);
+      VALUES ($1, $2, now() + INTERVAL '7 days')`, [cuenta.id, tokenHash(token)]);
     res.set('Set-Cookie', sessionCookie(token));
-    return res.json({ user: { id: user.id, nombre: user.nombre, correo: user.correo, roles: roles.rows.map((r) => r.codigo) } });
+    return res.json({ user: usuarioPublico(cuenta) });
   } catch (error) {
     console.error('Error login:', error.code || error.message);
     return res.status(500).json({ code: 'LOGIN_FALLIDO', message: 'No fue posible iniciar sesión.' });
@@ -161,19 +227,37 @@ auth.post('/login', loginLimit, async (req, res) => {
 auth.get('/me', async (req, res) => {
   const raw = readCookie(req.get('cookie') || '');
   // Visitante sin sesión: respuesta 200 con user null (no es un error y no ensucia la consola).
-  if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return res.json({ user: null, code: 'SIN_SESION' });
+  if (!raw) return res.json({ user: null, code: 'SIN_SESION' });
   try {
-    const result = await pool.query(`SELECT u.id, u.nombre, u.correo, u.correo_verificado_en, u.telefono_verificado_en
-      FROM sesiones_usuario s JOIN usuarios u ON u.id = s.usuario_id
-      WHERE s.token_hash=$1 AND s.revocado_en IS NULL AND s.expira_en > now()
-        AND u.estado='activo' AND u.correo_verificado_en IS NOT NULL`, [tokenHash(raw)]);
-    if (!result.rowCount) return res.json({ user: null, code: 'SIN_SESION', message: 'La sesión expiró. Vuelve a iniciar sesión.' });
-    const user = result.rows[0];
-    const roles = await pool.query('SELECT r.codigo FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1', [user.id]);
-    return res.json({ user: { id: user.id, nombre: user.nombre, correo: user.correo, roles: roles.rows.map((r) => r.codigo), telefonoVerificado: !!user.telefono_verificado_en } });
+    const cuenta = await cuentaPorSesion(pool, raw);
+    if (!cuenta) return res.json({ user: null, code: 'SIN_SESION', message: 'La sesión expiró. Vuelve a iniciar sesión.' });
+    const acceso = accesoDe(cuenta);
+    if (!acceso.ok) return res.json({ user: null, code: acceso.code, message: acceso.message });
+    return res.json({ user: usuarioPublico(cuenta) });
   } catch (error) {
     console.error('Error consultar sesion:', error.code || error.message);
     return res.status(500).json({ code: 'CONSULTA_FALLIDA', message: 'No fue posible consultar la sesión.' });
+  }
+});
+
+// Cuentas anteriores a la versión 2, o aviso nuevo: registra lo que falte aceptar (RN-19, RN-27).
+// La versión del aviso la fija el servidor.
+auth.post('/aceptaciones', limitRequests({ prefix: 'aceptaciones', max: 20, windowMs: 15 * 60_000 }), exigirSesion(), async (req, res) => {
+  const faltan = pendientesDe(req.cuenta);
+  if (faltan.completas) return res.json({ message: 'Ya tienes todo aceptado.', user: usuarioPublico(req.cuenta) });
+  if (faltan.aviso && req.body?.aceptaAviso !== true) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: 'Marca la casilla del aviso de privacidad.' });
+  if (faltan.edad && req.body?.mayorEdad !== true) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: 'Para participar como voluntariado debes declarar que tienes 18 años o más.' });
+  try {
+    await pool.query(`UPDATE usuarios SET
+        aviso_version = CASE WHEN $2 THEN $3 ELSE aviso_version END,
+        aviso_aceptado_en = CASE WHEN $2 THEN now() ELSE aviso_aceptado_en END,
+        mayor_edad_declarada_en = CASE WHEN $4 THEN now() ELSE mayor_edad_declarada_en END
+      WHERE id=$1`, [req.cuenta.id, faltan.aviso, AVISO_VERSION, faltan.edad]);
+    const cuenta = await cuentaPorSesion(pool, readCookie(req.get('cookie') || ''));
+    return res.json({ message: 'Gracias. Quedó registrado.', user: usuarioPublico(cuenta) });
+  } catch (error) {
+    console.error('Error aceptaciones:', error.code || error.message);
+    return res.status(500).json({ code: 'ACEPTACION_FALLIDA', message: 'No fue posible guardar la aceptación.' });
   }
 });
 
@@ -230,7 +314,7 @@ auth.post('/solicitar-recuperacion', limitRequests({ prefix: 'recuperar', max: 4
 auth.post('/restablecer-contrasena', limitRequests({ prefix: 'restablecer', max: 10, windowMs: 15 * 60_000 }), async (req, res) => {
   const { token, password } = req.body || {};
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || !validPassword(password)) {
-    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: 'Enlace inválido o contraseña inválida (12 a 128 caracteres).' });
+    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: `Enlace inválido o contraseña inválida (${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres).` });
   }
   const passwordHash = await hashPassword(password);
   const client = await pool.connect();

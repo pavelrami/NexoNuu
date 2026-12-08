@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { resetPassword } from '../api.js';
 import AuthLayout, { CampoPassword } from '../components/AuthLayout.jsx';
+import { PASSWORD_MIN } from '../utils/reglas.js';
 import { Icon } from '../components/Icons.jsx';
 
 export default function RestablecerContrasena() {
@@ -35,11 +36,11 @@ export default function RestablecerContrasena() {
       <Link className="btn btn-primary" to="/iniciar-sesion">Iniciar sesión <Icon name="arrow" size={17} /></Link>
     </div> : <form onSubmit={submit} className="auth-form">
       <label htmlFor="nueva-password">Nueva contraseña</label>
-      <CampoPassword id="nueva-password" required minLength={12} maxLength={128} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      <div className="pass-medidor" aria-hidden="true"><span style={{ width: `${Math.min(100, (largo / 12) * 100)}%` }} className={largo >= 12 ? 'ok' : ''} /></div>
+      <CampoPassword id="nueva-password" required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <div className="pass-medidor" aria-hidden="true"><span style={{ width: `${Math.min(100, (largo / PASSWORD_MIN) * 100)}%` }} className={largo >= PASSWORD_MIN ? 'ok' : ''} /></div>
       <label htmlFor="confirmar-password">Confirmar contraseña</label>
-      <CampoPassword id="confirmar-password" required minLength={12} maxLength={128} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-      <small>{largo >= 12 ? (confirm && confirm !== password ? 'Las contraseñas aún no coinciden.' : 'Longitud suficiente.') : `Usa al menos 12 caracteres (llevas ${largo}).`}</small>
+      <CampoPassword id="confirmar-password" required minLength={PASSWORD_MIN} maxLength={128} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      <small>{largo >= PASSWORD_MIN ? (confirm && confirm !== password ? 'Las contraseñas aún no coinciden.' : 'Longitud suficiente.') : `Usa al menos ${PASSWORD_MIN} caracteres (llevas ${largo}).`}</small>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="btn btn-primary btn-lg" disabled={!token || busy}>{busy ? 'Guardando…' : 'Cambiar contraseña'}</button>
     </form>}

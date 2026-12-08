@@ -137,16 +137,44 @@ export function sendApplicationDecisionEmail(to, { nombre, jornada, estado, inst
   });
 }
 
+// Decisión sobre una institución registrada con el proceso de la versión 2.
 export function sendInstitutionDecisionEmail(to, { nombre, institucion, aprobada, motivo }) {
   return enviarCorreo({
-    to, etiqueta: 'INSTITUCION', subject: aprobada ? `Tu institución fue verificada · ${institucion}` : `Revisión de tu solicitud · ${institucion}`,
+    to, etiqueta: 'INSTITUCION', subject: aprobada ? `Tu institución fue autorizada · ${institucion}` : `Revisión de tu solicitud · ${institucion}`,
     contenido: {
-      titulo: aprobada ? '¡Tu institución fue verificada!' : 'Tu solicitud institucional no fue aprobada',
+      titulo: aprobada ? '¡Tu institución fue autorizada!' : 'Tu solicitud institucional no fue aprobada',
       saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
       parrafos: aprobada
-        ? [`La administración de Nexo Ñuu verificó a «${institucion}» y te autorizó como su representante.`, 'Tu cuenta ahora es institucional: desde tu panel puedes publicar jornadas y revisar a las personas que se postulan. Cierra sesión y vuelve a entrar para ver tu nuevo panel.']
-        : [`La administración revisó la solicitud de «${institucion}» y no pudo aprobarla.`, motivo ? `Motivo: ${motivo}` : 'Puedes enviar una nueva solicitud con información más completa.'],
-      boton: { texto: aprobada ? 'Abrir mi panel institucional' : 'Ver mis solicitudes', url: `${APP_URL()}${aprobada ? '/panel-institucional' : '/instituciones/solicitar'}` },
+        ? [`La administración de Nexo Ñuu verificó a «${institucion}» y te autorizó como su representante.`, 'Ya puedes iniciar sesión: entrarás a tu panel institucional para publicar jornadas y revisar a las personas que se postulan.']
+        : [`La administración revisó la solicitud de «${institucion}» y no pudo aprobarla.`, `Motivo: ${motivo}`, 'Esta cuenta no tiene acceso. Si necesitas aclarar algo, responde a la administración por el medio de contacto del aviso de privacidad.'],
+      boton: aprobada ? { texto: 'Iniciar sesión', url: `${APP_URL()}/iniciar-sesion` } : undefined,
+    },
+  });
+}
+
+// Solicitud antigua (versión 1) hecha desde una cuenta de voluntariado: se cancela solo el vínculo.
+export function sendSolicitudAntiguaCanceladaEmail(to, { nombre, institucion, motivo }) {
+  return enviarCorreo({
+    to, etiqueta: 'INSTITUCION', subject: `Revisión de tu solicitud · ${institucion}`,
+    contenido: {
+      titulo: 'Tu solicitud institucional se cerró',
+      saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
+      parrafos: [`La administración cerró la solicitud de «${institucion}».`, `Motivo: ${motivo}`,
+        'Tu cuenta de voluntariado sigue activa y no cambió. Para registrar una institución usa «Crear cuenta → Institución» con otro correo: una misma cuenta no puede ser voluntariado e institución a la vez.'],
+      boton: { texto: 'Registrar una institución', url: `${APP_URL()}/registro?tipo=institucion` },
+    },
+  });
+}
+
+// La administración retiró la verificación de la institución o la representación de la persona (RN-16).
+export function sendAccesoInstitucionalRetiradoEmail(to, { nombre, institucion, motivo }) {
+  return enviarCorreo({
+    to, etiqueta: 'INSTITUCION', subject: `Cambio en tu acceso · ${institucion}`,
+    contenido: {
+      titulo: 'Tu acceso institucional fue retirado',
+      saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
+      parrafos: [`La administración de Nexo Ñuu retiró tu representación de «${institucion}».`, `Motivo: ${motivo}`,
+        'Se cerraron tus sesiones abiertas. Si necesitas aclarar algo, escribe a la administración por el medio de contacto del aviso de privacidad.'],
     },
   });
 }

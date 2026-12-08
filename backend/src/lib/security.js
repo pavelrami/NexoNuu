@@ -12,8 +12,13 @@ export function normalizeEmail(email) {
 export function validEmail(email) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
+// RNF-08 (DEC-10): NIST SP 800-63B-4 pide 15 caracteres cuando la contraseña es el único factor.
+// Se aplica a cuentas nuevas y a cambios de contraseña; el inicio de sesión no revisa la longitud mínima,
+// así que las contraseñas anteriores de 12 a 14 caracteres siguen funcionando.
+export const PASSWORD_MIN = 15;
+export const PASSWORD_MAX = 128;
 export function validPassword(password) {
-  return typeof password === 'string' && password.length >= 12 && password.length <= 128 && Buffer.byteLength(password, 'utf8') <= 256;
+  return typeof password === 'string' && password.length >= PASSWORD_MIN && password.length <= PASSWORD_MAX && Buffer.byteLength(password, 'utf8') <= 256;
 }
 export async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');

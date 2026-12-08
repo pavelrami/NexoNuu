@@ -5,9 +5,9 @@ Solo Carlos mueve una tarjeta a «Terminada».
 
 | Tarjeta | Inc. | Columna | Fecha | Nota |
 |---|---|---|---|---|
-| DEC-01 Acceso institucional | E | Lista para desarrollar | 2026-12-08 | |
-| DEC-02 Mayoría de edad y aviso de privacidad | E | Lista para desarrollar | 2026-12-08 | |
-| DEC-10 Contraseña de 15 caracteres | E | Lista para desarrollar | 2026-12-08 | |
+| DEC-01 Acceso institucional | E | En revisión | 2026-12-08 | Rama `feat/v2-e-acceso` |
+| DEC-02 Mayoría de edad y aviso de privacidad | E | En revisión | 2026-12-08 | Rama `feat/v2-e-acceso` |
+| DEC-10 Contraseña de 15 caracteres | E | En revisión | 2026-12-08 | Rama `feat/v2-e-acceso` |
 | DEC-03 Municipios prioritarios | F | Lista para desarrollar | 2026-12-08 | |
 | DEC-04 Lenguas y variantes | F | Lista para desarrollar | 2026-12-08 | |
 | DEC-05 Duración de la jornada | F | Pendiente | 2026-12-08 | |
@@ -34,3 +34,14 @@ Solo Carlos mueve una tarjeta a «Terminada».
 | 24 tablas, migraciones 001 a 009 | Coincide. |
 | `variantes` vacía | Coincide (0 filas). `contenidos` también está vacía. |
 | Datos locales | La base local tiene **una cuenta con voluntario y representante a la vez**: la migración 010 la corrige. |
+
+## Incremento E: acceso, edad, aviso de privacidad y contraseñas (2026-12-08)
+
+Rama `feat/v2-e-acceso`. Sin push ni merge.
+
+- Pruebas del backend con `TEST_DATABASE_URL` (base `nexo_nuu_test`): **92 pasan, 0 fallan** (79 unitarias y 13 de integración). Sin esa variable las 13 de integración se omiten.
+- Migración 010 aplicada dos veces seguidas sin error en `nexo_nuu_test` (vacía) y en `nexo_nuu_v1copia_test` (copia de la base local de la versión 1). En la copia: 0 cuentas con dos roles y 0 solicitudes antiguas pendientes después de migrar.
+- La base local `nexo_nuu` **no se migró**.
+- Build del frontend: correcto.
+- Revisado en el navegador (API contra `nexo_nuu_v1copia_test`): registro de institución, aviso de privacidad, ingreso de una institución en revisión (403 sin sesión), bandeja de la administración con CLUNI y correo confirmado, aprobación, y casilla de comprobación de edad en postulaciones (escritorio y 375 px).
+- Pendiente para publicar: los datos `[completar]` del aviso de privacidad y el cotejo `[verificar]` con los artículos 14 y 15 de la LFPDPPP.

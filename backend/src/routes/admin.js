@@ -1,129 +1,159 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
-import { readCookie, tokenHash } from '../lib/security.js';
+import { exigirSesion } from './sesion.js';
 import { sameOriginWrite, limitRequests } from '../lib/limits.js';
 import { validateDecision, validId } from '../lib/adminDecisions.js';
-import { sendInstitutionDecisionEmail } from '../services/email.js';
+import { sendAccesoInstitucionalRetiradoEmail, sendInstitutionDecisionEmail, sendSolicitudAntiguaCanceladaEmail } from '../services/email.js';
 
 const router=Router();
 router.use((_req,res,next)=>{res.set('Cache-Control','no-store');if(!pool)return res.status(503).json({code:'SIN_BASE',message:'Base no configurada.'});next();});
-router.use(async(req,res,next)=>{
-  const raw=readCookie(req.get('cookie')||'');
-  if(!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw))return res.status(401).json({code:'SIN_SESION',message:'Inicia sesion.'});
-  try {
-    const result=await pool.query(`SELECT u.id FROM sesiones_usuario s
-      JOIN usuarios u ON u.id=s.usuario_id JOIN usuario_rol ur ON ur.usuario_id=u.id
-      JOIN roles r ON r.id=ur.rol_id
-      WHERE s.token_hash=$1 AND s.revocado_en IS NULL AND s.expira_en>now()
-        AND u.estado='activo' AND u.correo_verificado_en IS NOT NULL AND r.codigo='administrador'`,[tokenHash(raw)]);
-    if(!result.rowCount)return res.status(403).json({code:'SIN_PERMISO',message:'Solo administradores autorizados.'});
-    req.adminUserId=result.rows[0].id;
-    next();
-  }catch(e){console.error('Error autenticacion admin:',e.code||e.message);res.status(500).json({message:'No se pudo validar la sesion.'});}
-});
+// Sesión vigente de una cuenta con acceso (RN-14) y con el rol administrador: 401 sin sesión, 403 sin permiso.
+router.use(exigirSesion({ rol: 'administrador' }), (req, _res, next) => { req.adminUserId = req.cuenta.id; next(); });
 router.use((req,res,next)=>['POST','PUT','PATCH','DELETE'].includes(req.method)?sameOriginWrite(req,res,next):next());
 router.get('/instituciones',async(req,res)=>{
   try {
-    const results=await pool.query(`SELECT i.id,i.nombre,i.tipo,i.descripcion,i.sitio_web,i.estado_verificacion,i.creado_en,
-      COALESCE(json_agg(json_build_object('id',u.id,'nombre',u.nombre,'correo',u.correo,'estadoVinculo',iu.estado))
+    const results=await pool.query(`SELECT i.id,i.nombre,i.tipo,i.descripcion,i.sitio_web,i.cluni,i.estado_verificacion,i.creado_en,
+      COALESCE(json_agg(json_build_object('id',u.id,'nombre',u.nombre,'correo',u.correo,'estadoVinculo',iu.estado,
+          'correoConfirmado',u.correo_verificado_en IS NOT NULL,'tipoRegistro',u.tipo_registro,'cuentaCreada',u.creado_en))
         FILTER(WHERE u.id IS NOT NULL),'[]'::json) AS solicitantes
       FROM instituciones i
       LEFT JOIN institucion_usuario iu ON iu.institucion_id=i.id
       LEFT JOIN usuarios u ON u.id=iu.usuario_id
-      GROUP BY i.id ORDER BY CASE WHEN i.estado_verificacion='pendiente' THEN 0 ELSE 1 END, i.creado_en DESC LIMIT 100`);
+      GROUP BY i.id ORDER BY CASE WHEN i.estado_verificacion='pendiente' THEN 0 ELSE 1 END, i.creado_en ASC LIMIT 100`);
     res.json({instituciones:results.rows});
   }catch(e){console.error('Error listar instituciones:',e.code||e.message);res.status(500).json({message:'No se pudieron consultar instituciones.'});}
 });
+
+// RN-16: quien pierde su institución queda SIN acceso. Se quita el rol de representante solo si no le
+// queda otra institución activa, se cierran todas sus sesiones y no se le asigna ningún otro rol.
+async function retirarAcceso(client, usuarioId) {
+  await client.query(`DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='representante')
+    AND NOT EXISTS (SELECT 1 FROM institucion_usuario WHERE usuario_id=$1 AND estado='activo')`, [usuarioId]);
+  await client.query('UPDATE sesiones_usuario SET revocado_en=now() WHERE usuario_id=$1 AND revocado_en IS NULL', [usuarioId]);
+}
+
 router.patch('/instituciones/:id/decision',limitRequests({prefix:'admin-institucion',max:30,windowMs:60000}),async(req,res)=>{
-  if(!validId(req.params.id))return res.status(400).json({message:'Institucion invalida.'});
+  if(!validId(req.params.id))return res.status(400).json({code:'ID_INVALIDO',message:'Institucion invalida.'});
   const d=validateDecision(req.body);
-  if(!d.ok)return res.status(400).json({message:d.message});
+  if(!d.ok)return res.status(400).json({code:'DATOS_INVALIDOS',message:d.message});
   const client=await pool.connect();
+  const avisos=[];
   try{
     await client.query('BEGIN');
-    const selected=await client.query('SELECT id,estado_verificacion FROM instituciones WHERE id=$1 FOR UPDATE',[req.params.id]);
-    if(!selected.rowCount){await client.query('ROLLBACK');return res.status(404).json({message:'Institucion no encontrada.'});}
+    const selected=await client.query('SELECT id,nombre,estado_verificacion FROM instituciones WHERE id=$1 FOR UPDATE',[req.params.id]);
+    if(!selected.rowCount){await client.query('ROLLBACK');return res.status(404).json({code:'NO_ENCONTRADA',message:'Institucion no encontrada.'});}
     if(selected.rows[0].estado_verificacion!=='pendiente'){
-      await client.query('ROLLBACK');return res.status(409).json({message:'Esta solicitud ya fue revisada.'});
+      await client.query('ROLLBACK');return res.status(409).json({code:'YA_REVISADA',message:'Esta solicitud ya fue revisada.'});
     }
     const own=await client.query('SELECT 1 FROM institucion_usuario WHERE institucion_id=$1 AND usuario_id=$2',[req.params.id,req.adminUserId]);
-    if(own.rowCount){await client.query('ROLLBACK');return res.status(403).json({message:'No puedes revisar tu propia solicitud.'});}
+    if(own.rowCount){await client.query('ROLLBACK');return res.status(403).json({code:'SIN_PERMISO',message:'No puedes revisar tu propia solicitud.'});}
+    const nombreInst=selected.rows[0].nombre;
+    const solicitantes=(await client.query(`SELECT u.id,u.nombre,u.correo,u.estado,u.tipo_registro,u.correo_verificado_en
+      FROM institucion_usuario iu JOIN usuarios u ON u.id=iu.usuario_id
+      WHERE iu.institucion_id=$1 AND iu.estado='pendiente' FOR UPDATE OF iu`,[req.params.id])).rows;
     const approved=d.accion==='aprobar';
-    await client.query('UPDATE instituciones SET estado_verificacion=$1 WHERE id=$2',[approved?'verificada':'rechazada',req.params.id]);
-    // Quien solicitó la institución (cuenta activa y con correo verificado).
-    const solicitantes=(await client.query(`SELECT u.id,u.nombre,u.correo FROM institucion_usuario iu JOIN usuarios u ON u.id=iu.usuario_id
-      WHERE iu.institucion_id=$1 AND iu.estado='pendiente' AND u.estado='activo' AND u.correo_verificado_en IS NOT NULL`,[req.params.id])).rows;
     if(approved){
-      // Un solo paso: la cuenta pasa de voluntariado a institución (rol representante).
+      // Solicitudes de la versión 1, hechas desde una cuenta de voluntariado: no se aprueban (RN-15).
+      if(solicitantes.some((s)=>s.tipo_registro!=='institucion')){
+        await client.query('ROLLBACK');
+        return res.status(409).json({code:'SOLICITUD_ANTIGUA',message:'Esta solicitud se hizo desde una cuenta de voluntariado y no puede aprobarse: una cuenta no puede ser voluntariado y representante a la vez. Recházala; la persona conserva su cuenta de voluntariado y puede registrar la institución con otro correo.'});
+      }
+      // Sin correo confirmado la institución quedaría verificada y sin representante (trampa 8).
+      const listos=solicitantes.filter((s)=>s.correo_verificado_en&&s.estado==='activo');
+      if(!listos.length||listos.length!==solicitantes.length){
+        await client.query('ROLLBACK');
+        return res.status(409).json({code:'CORREO_SIN_CONFIRMAR',message:'La persona solicitante todavía no confirma su correo. Podrás aprobar la solicitud cuando lo haga.'});
+      }
+      await client.query("UPDATE instituciones SET estado_verificacion='verificada' WHERE id=$1",[req.params.id]);
       for(const s of solicitantes){
         await client.query("UPDATE institucion_usuario SET estado='activo' WHERE institucion_id=$1 AND usuario_id=$2",[req.params.id,s.id]);
+        // Se asigna representante directamente: la cuenta nunca pasa por voluntariado.
         await client.query(`INSERT INTO usuario_rol(usuario_id,rol_id) SELECT $1,id FROM roles WHERE codigo='representante' ON CONFLICT DO NOTHING`,[s.id]);
-        await client.query(`DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='voluntario')`,[s.id]);
-        // Sus postulaciones pendientes como voluntario se retiran: ya no participa como voluntariado.
-        await client.query(`UPDATE postulaciones SET estado='retirada',actualizada_en=now() WHERE voluntario_id=$1 AND estado='pendiente'`,[s.id]);
         await client.query(`INSERT INTO decisiones_institucionales(institucion_id,usuario_objetivo_id,administrador_id,accion,motivo)
           VALUES($1,$2,$3,'autorizar_representante',$4)`,[req.params.id,s.id,req.adminUserId,d.motivo]);
+        avisos.push(()=>sendInstitutionDecisionEmail(s.correo,{nombre:s.nombre,institucion:nombreInst,aprobada:true}));
       }
     } else {
+      await client.query("UPDATE instituciones SET estado_verificacion='rechazada' WHERE id=$1",[req.params.id]);
       await client.query("UPDATE institucion_usuario SET estado='revocado' WHERE institucion_id=$1 AND estado='pendiente'",[req.params.id]);
+      for(const s of solicitantes){
+        if(s.tipo_registro==='institucion'){
+          // RN-16: la cuenta institucional queda sin acceso y no recibe otro rol.
+          await retirarAcceso(client,s.id);
+          avisos.push(()=>sendInstitutionDecisionEmail(s.correo,{nombre:s.nombre,institucion:nombreInst,aprobada:false,motivo:d.motivo}));
+        } else {
+          // Solicitud antigua: solo se cancela el vínculo; la persona conserva su cuenta de voluntariado.
+          avisos.push(()=>sendSolicitudAntiguaCanceladaEmail(s.correo,{nombre:s.nombre,institucion:nombreInst,motivo:d.motivo}));
+        }
+      }
     }
     await client.query(`INSERT INTO decisiones_institucionales(institucion_id,administrador_id,accion,motivo)
       VALUES($1,$2,$3,$4)`,[req.params.id,req.adminUserId,approved?'verificar_institucion':'rechazar_institucion',d.motivo]);
-    const nombreInst=(await client.query('SELECT nombre FROM instituciones WHERE id=$1',[req.params.id])).rows[0].nombre;
     await client.query('COMMIT');
-    res.json({message:approved
-      ?(solicitantes.length?'Institución verificada. Quien la solicitó ya tiene el rol de institución (se le retiró el de voluntariado).':'Institución verificada. No había una persona solicitante activa para autorizar.')
-      :'Solicitud rechazada.',estado:approved?'verificada':'rechazada'});
-    for(const s of solicitantes){
-      sendInstitutionDecisionEmail(s.correo,{nombre:s.nombre,institucion:nombreInst,aprobada:approved,motivo:approved?'':d.motivo})
-        .catch(e=>console.error('No se pudo avisar la decision institucional:',e.message));
-    }
-  }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('Error decision admin:',e.code||e.message);res.status(500).json({message:'No se pudo registrar la decision.'});}
+    res.json({message:approved?'Institución autorizada: su representante ya puede iniciar sesión. Le avisamos por correo.':'Solicitud rechazada. Avisamos el motivo por correo.',estado:approved?'verificada':'rechazada'});
+  }catch(e){
+    await client.query('ROLLBACK').catch(()=>{});
+    console.error('Error decision admin:',e.code||e.message);
+    if(e.code==='23514')return res.status(409).json({code:'ROLES_EN_CONFLICTO',message:'La cuenta solicitante ya tiene el rol de voluntariado; no puede ser representante (RN-15).'});
+    return res.status(500).json({code:'DECISION_FALLIDA',message:'No se pudo registrar la decision.'});
+  }
   finally{client.release();}
+  for(const enviar of avisos)enviar().catch(e=>console.error('No se pudo avisar la decision institucional:',e.message));
 });
 router.patch('/instituciones/:id/representantes/:usuarioId',limitRequests({prefix:'admin-representante',max:30,windowMs:60000}),async(req,res)=>{
-  if(!validId(req.params.id)||!validId(req.params.usuarioId))return res.status(400).json({message:'Identificador invalido.'});
+  if(!validId(req.params.id)||!validId(req.params.usuarioId))return res.status(400).json({code:'ID_INVALIDO',message:'Identificador invalido.'});
   const d=validateDecision(req.body,'representante');
-  if(!d.ok)return res.status(400).json({message:d.message});
-  if(String(req.adminUserId)===req.params.usuarioId)return res.status(403).json({message:'No puedes autorizarte a ti mismo.'});
+  if(!d.ok)return res.status(400).json({code:'DATOS_INVALIDOS',message:d.message});
+  if(String(req.adminUserId)===req.params.usuarioId)return res.status(403).json({code:'SIN_PERMISO',message:'No puedes autorizarte a ti mismo.'});
   const client=await pool.connect();
+  let aviso=null;
   try{
     await client.query('BEGIN');
-    const inst=await client.query('SELECT estado_verificacion FROM instituciones WHERE id=$1 FOR UPDATE',[req.params.id]);
-    if(!inst.rowCount){await client.query('ROLLBACK');return res.status(404).json({message:'Institucion no encontrada.'});}
+    const inst=await client.query('SELECT nombre,estado_verificacion FROM instituciones WHERE id=$1 FOR UPDATE',[req.params.id]);
+    if(!inst.rowCount){await client.query('ROLLBACK');return res.status(404).json({code:'NO_ENCONTRADA',message:'Institucion no encontrada.'});}
     if(inst.rows[0].estado_verificacion!=='verificada'){
-      await client.query('ROLLBACK');return res.status(409).json({message:'La institucion debe estar verificada.'});
+      await client.query('ROLLBACK');return res.status(409).json({code:'NO_VERIFICADA',message:'La institucion debe estar verificada.'});
     }
-    const link=await client.query(`SELECT iu.estado,u.correo_verificado_en,u.estado AS estado_usuario
+    const link=await client.query(`SELECT iu.estado,u.nombre,u.correo,u.correo_verificado_en,u.estado AS estado_usuario,u.tipo_registro
       FROM institucion_usuario iu JOIN usuarios u ON u.id=iu.usuario_id
       WHERE iu.institucion_id=$1 AND iu.usuario_id=$2 FOR UPDATE OF iu`,[req.params.id,req.params.usuarioId]);
-    if(!link.rowCount){await client.query('ROLLBACK');return res.status(404).json({message:'Solicitante no vinculado.'});}
+    if(!link.rowCount){await client.query('ROLLBACK');return res.status(404).json({code:'NO_ENCONTRADO',message:'Solicitante no vinculado.'});}
     const autorizar=d.accion==='autorizar';
-    if(autorizar && (link.rows[0].estado!=='pendiente'||!link.rows[0].correo_verificado_en||link.rows[0].estado_usuario!=='activo')){
-      await client.query('ROLLBACK');return res.status(409).json({message:'Solo puede autorizarse un solicitante pendiente, activo y con correo verificado.'});
+    const l=link.rows[0];
+    if(autorizar && (l.estado!=='pendiente'||!l.correo_verificado_en||l.estado_usuario!=='activo')){
+      await client.query('ROLLBACK');return res.status(409).json({code:'NO_AUTORIZABLE',message:'Solo puede autorizarse un solicitante pendiente, activo y con correo verificado.'});
     }
-    if(!autorizar && link.rows[0].estado!=='activo'){
-      await client.query('ROLLBACK');return res.status(409).json({message:'Solo puede revocarse una representacion activa.'});
+    if(autorizar && l.tipo_registro!=='institucion'){
+      await client.query('ROLLBACK');return res.status(409).json({code:'SOLICITUD_ANTIGUA',message:'Esta cuenta es de voluntariado: no puede ser representante (RN-15). Debe registrarse como institución con otro correo.'});
+    }
+    // Una solicitud antigua (hecha desde voluntariado en la versión 1) que sigue pendiente se puede
+    // cancelar: la persona conserva su cuenta de voluntariado y se le explica cómo registrar la institución.
+    const cancelarAntigua=!autorizar && l.estado==='pendiente' && l.tipo_registro!=='institucion';
+    if(!autorizar && l.estado!=='activo' && !cancelarAntigua){
+      await client.query('ROLLBACK');return res.status(409).json({code:'NO_REVOCABLE',message:'Solo puede revocarse una representacion activa.'});
     }
     await client.query('UPDATE institucion_usuario SET estado=$1 WHERE institucion_id=$2 AND usuario_id=$3',[autorizar?'activo':'revocado',req.params.id,req.params.usuarioId]);
     if(autorizar){
       await client.query(`INSERT INTO usuario_rol(usuario_id,rol_id)
         SELECT $1,id FROM roles WHERE codigo='representante' ON CONFLICT DO NOTHING`,[req.params.usuarioId]);
-      await client.query(`DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='voluntario')`,[req.params.usuarioId]);
-      await client.query(`UPDATE postulaciones SET estado='retirada',actualizada_en=now() WHERE voluntario_id=$1 AND estado='pendiente'`,[req.params.usuarioId]);
+    }else if(cancelarAntigua){
+      aviso={antigua:true,correo:l.correo,nombre:l.nombre,institucion:inst.rows[0].nombre,motivo:d.motivo};
     }else {
-      // El rol general se retira solo si no existe ninguna representacion activa.
-      await client.query(`DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='representante')
-        AND NOT EXISTS (SELECT 1 FROM institucion_usuario WHERE usuario_id=$1 AND estado='activo')`,[req.params.usuarioId]);
-      await client.query(`INSERT INTO usuario_rol(usuario_id,rol_id) SELECT $1,id FROM roles WHERE codigo='voluntario'
-        AND NOT EXISTS (SELECT 1 FROM institucion_usuario WHERE usuario_id=$1 AND estado='activo') ON CONFLICT DO NOTHING`,[req.params.usuarioId]);
+      await retirarAcceso(client,req.params.usuarioId);
+      aviso={correo:l.correo,nombre:l.nombre,institucion:inst.rows[0].nombre,motivo:d.motivo};
     }
     await client.query(`INSERT INTO decisiones_institucionales(institucion_id,usuario_objetivo_id,administrador_id,accion,motivo)
       VALUES ($1,$2,$3,$4,$5)`,[req.params.id,req.params.usuarioId,req.adminUserId,autorizar?'autorizar_representante':'revocar_representante',d.motivo]);
     await client.query('COMMIT');
-    res.json({message:autorizar?'Representante autorizado.':'Representacion revocada.',estado:autorizar?'activo':'revocado'});
-  }catch(e){await client.query('ROLLBACK').catch(()=>{});console.error('Error representante:',e.code||e.message);res.status(500).json({message:'No se pudo registrar la decision.'});}
+    res.json({message:autorizar?'Representante autorizado.':cancelarAntigua?'Solicitud antigua cancelada: la persona conserva su cuenta de voluntariado.':'Representación revocada: la cuenta queda sin acceso y se cerraron sus sesiones.',estado:autorizar?'activo':'revocado'});
+  }catch(e){
+    await client.query('ROLLBACK').catch(()=>{});
+    console.error('Error representante:',e.code||e.message);
+    if(e.code==='23514')return res.status(409).json({code:'ROLES_EN_CONFLICTO',message:'La cuenta ya tiene el rol de voluntariado; no puede ser representante (RN-15).'});
+    return res.status(500).json({code:'DECISION_FALLIDA',message:'No se pudo registrar la decision.'});
+  }
   finally{client.release();}
+  if(aviso)(aviso.antigua?sendSolicitudAntiguaCanceladaEmail:sendAccesoInstitucionalRetiradoEmail)(aviso.correo,aviso).catch(e=>console.error('No se pudo avisar la revocacion:',e.message));
 });
 // ===== Incremento 8: administracion general (resumen, usuarios, instituciones y jornadas) =====
 
@@ -219,30 +249,31 @@ router.patch('/usuarios/:id/admin', limitRequests({ prefix: 'admin-rol', max: 20
 
 // Retirar la verificacion de una institucion verificada: deja de publicar y sus representantes pierden el acceso.
 router.patch('/instituciones/:id/revocar', limitRequests({ prefix: 'admin-revocar-inst', max: 20, windowMs: 60000 }), async (req, res) => {
-  if (!validId(req.params.id)) return res.status(400).json({ message: 'Institución inválida.' });
+  if (!validId(req.params.id)) return res.status(400).json({ code: 'ID_INVALIDO', message: 'Institución inválida.' });
   const motivo = typeof req.body?.motivo === 'string' ? req.body.motivo.trim() : '';
-  if (motivo.length < 10 || motivo.length > 1000) return res.status(400).json({ message: 'Escribe un motivo de 10 a 1000 caracteres.' });
+  if (motivo.length < 10 || motivo.length > 1000) return res.status(400).json({ code: 'DATOS_INVALIDOS', message: 'Escribe un motivo de 10 a 1000 caracteres.' });
   const client = await pool.connect();
+  let avisos = [];
   try {
     await client.query('BEGIN');
-    const inst = await client.query('SELECT estado_verificacion FROM instituciones WHERE id=$1 FOR UPDATE', [req.params.id]);
-    if (!inst.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ message: 'Institución no encontrada.' }); }
-    if (inst.rows[0].estado_verificacion !== 'verificada') { await client.query('ROLLBACK'); return res.status(409).json({ message: 'Solo se puede retirar la verificación de una institución verificada.' }); }
+    const inst = await client.query('SELECT nombre, estado_verificacion FROM instituciones WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!inst.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ code: 'NO_ENCONTRADA', message: 'Institución no encontrada.' }); }
+    if (inst.rows[0].estado_verificacion !== 'verificada') { await client.query('ROLLBACK'); return res.status(409).json({ code: 'NO_VERIFICADA', message: 'Solo se puede retirar la verificación de una institución verificada.' }); }
     await client.query("UPDATE instituciones SET estado_verificacion='rechazada' WHERE id=$1", [req.params.id]);
-    const revocados = await client.query("UPDATE institucion_usuario SET estado='revocado' WHERE institucion_id=$1 AND estado IN ('activo','pendiente') RETURNING usuario_id", [req.params.id]);
-    for (const { usuario_id } of revocados.rows) {
-      await client.query(`DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='representante')
-        AND NOT EXISTS (SELECT 1 FROM institucion_usuario WHERE usuario_id=$1 AND estado='activo')`, [usuario_id]);
-      await client.query(`INSERT INTO usuario_rol(usuario_id,rol_id) SELECT $1,id FROM roles WHERE codigo='voluntario'
-        AND NOT EXISTS (SELECT 1 FROM institucion_usuario WHERE usuario_id=$1 AND estado='activo') ON CONFLICT DO NOTHING`, [usuario_id]);
-    }
+    const revocados = await client.query(`UPDATE institucion_usuario iu SET estado='revocado' FROM usuarios u
+      WHERE iu.institucion_id=$1 AND iu.estado IN ('activo','pendiente') AND u.id=iu.usuario_id
+      RETURNING iu.usuario_id, u.nombre, u.correo`, [req.params.id]);
+    // RN-16: sin rol de reemplazo; antes se devolvía el rol de voluntariado.
+    for (const r of revocados.rows) await retirarAcceso(client, r.usuario_id);
+    avisos = revocados.rows.map((r) => ({ correo: r.correo, nombre: r.nombre, institucion: inst.rows[0].nombre, motivo }));
     await client.query("UPDATE jornadas SET postulaciones_habilitadas=FALSE WHERE institucion_id=$1 AND estado='publicada'", [req.params.id]);
     await client.query(`INSERT INTO decisiones_institucionales(institucion_id,administrador_id,accion,motivo) VALUES($1,$2,'revocar_institucion',$3)`,
       [req.params.id, req.adminUserId, motivo]);
     await client.query('COMMIT');
-    res.json({ message: 'Verificación retirada: sus jornadas dejan de ser visibles y sus representantes pierden el acceso.' });
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('Error revocar institucion:', e.code || e.message); res.status(500).json({ message: 'No se pudo retirar la verificación. Comprueba la migración 009.' }); }
+    res.json({ message: 'Verificación retirada: sus jornadas dejan de ser visibles y sus representantes quedan sin acceso.' });
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('Error revocar institucion:', e.code || e.message); return res.status(500).json({ code: 'DECISION_FALLIDA', message: 'No se pudo retirar la verificación.' }); }
   finally { client.release(); }
+  for (const a of avisos) sendAccesoInstitucionalRetiradoEmail(a.correo, a).catch((e) => console.error('No se pudo avisar la revocacion:', e.message));
 });
 
 router.get('/jornadas', async (_req, res) => {

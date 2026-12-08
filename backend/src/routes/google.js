@@ -6,7 +6,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { pool } from '../db.js';
 import { hashPassword, makeToken, normalizeEmail, readCookie, sessionCookie, tokenHash, validEmail } from '../lib/security.js';
 import { limitRequests } from '../lib/limits.js';
-import { leerIdToken, rutaSegura } from '../lib/googleAuth.js';
+import { decidirGoogle, leerIdToken, rutaSegura } from '../lib/googleAuth.js';
+import { ERROR_GOOGLE } from '../lib/accesoCuenta.js';
+import { accesoDe } from './sesion.js';
 
 const router = Router();
 const COOKIE = 'nexo_google';
@@ -78,25 +80,32 @@ router.get('/callback', limitRequests({ prefix: 'google-callback', max: 30, wind
   if (!client) return volverConError(res, 'base_no_disponible');
   try {
     await client.query('BEGIN');
-    let user = (await client.query(`SELECT id, estado, google_sub, correo_verificado_en FROM usuarios
-      WHERE google_sub=$1 OR lower(correo)=$2 ORDER BY (google_sub IS NOT DISTINCT FROM $1) DESC LIMIT 1 FOR UPDATE`, [perfil.sub, correo])).rows[0];
-    if (user && user.estado !== 'activo') { await client.query('ROLLBACK'); return volverConError(res, 'cuenta_bloqueada'); }
-    if (user && user.google_sub && user.google_sub !== perfil.sub) { await client.query('ROLLBACK'); return volverConError(res, 'google_otra_cuenta'); }
-    if (user) {
-      if (!user.correo_verificado_en) {
-        // Cuenta creada con ese correo pero nunca verificada: Google demuestra la propiedad del correo.
-        // Se invalida la contrasena previa para que nadie mas conserve acceso.
-        await client.query('UPDATE usuarios SET password_hash=$1 WHERE id=$2', [await hashPassword(makeToken()), user.id]);
-        await client.query('UPDATE sesiones_usuario SET revocado_en=now() WHERE usuario_id=$1 AND revocado_en IS NULL', [user.id]);
-      }
-      await client.query('UPDATE usuarios SET google_sub=$1, correo_verificado_en=COALESCE(correo_verificado_en, now()) WHERE id=$2', [perfil.sub, user.id]);
-    } else {
-      const nombre = (perfil.name || correo.split('@')[0]).trim().slice(0, 140) || 'Persona voluntaria';
-      user = (await client.query(`INSERT INTO usuarios (nombre, correo, password_hash, estado, correo_verificado_en, google_sub)
-        VALUES ($1,$2,$3,'activo',now(),$4) RETURNING id`, [nombre, correo, await hashPassword(makeToken()), perfil.sub])).rows[0];
-      const rol = await client.query(`INSERT INTO usuario_rol (usuario_id, rol_id) SELECT $1, id FROM roles WHERE codigo='voluntario' RETURNING rol_id`, [user.id]);
-      if (!rol.rowCount) throw new Error('Falta el rol voluntario');
+    const user = (await client.query(`SELECT u.id, u.estado, u.google_sub, u.correo_verificado_en, u.tipo_registro,
+        COALESCE((SELECT array_agg(r.codigo) FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE ur.usuario_id=u.id), '{}') AS roles,
+        COALESCE((SELECT json_agg(json_build_object('vinculo', iu.estado, 'verificacion', i.estado_verificacion))
+          FROM institucion_usuario iu JOIN instituciones i ON i.id=iu.institucion_id WHERE iu.usuario_id=u.id), '[]'::json) AS vinculos
+      FROM usuarios u WHERE u.google_sub=$1 OR lower(u.correo)=$2
+      ORDER BY (u.google_sub IS NOT DISTINCT FROM $1) DESC LIMIT 1 FOR UPDATE OF u`, [perfil.sub, correo])).rows[0] || null;
+    // RN-14: primero se decide; la cuenta solo se modifica si puede entrar.
+    const decision = decidirGoogle({ usuario: user, sub: perfil.sub, revisarAcceso: accesoDe });
+    if (decision.accion === 'registro') {
+      // Google no crea cuentas: el registro pide la declaración de edad y el aviso de privacidad.
+      await client.query('ROLLBACK');
+      return res.redirect(302, `${appUrl()}/registro?aviso=google_sin_cuenta`);
     }
+    if (decision.accion === 'rechazar') {
+      // Equivale al 403 de RN-14: es una navegación del navegador, así que se responde con una
+      // redirección a la pantalla de inicio de sesión con el motivo, sin crear sesión.
+      await client.query('ROLLBACK');
+      return volverConError(res, decision.code === 'GOOGLE_OTRA_CUENTA' ? 'google_otra_cuenta' : (ERROR_GOOGLE[decision.code] || 'cuenta_sin_rol'));
+    }
+    if (decision.verificarCorreo) {
+      // Cuenta creada con ese correo pero nunca verificada: Google demuestra la propiedad del correo.
+      // Se invalida la contrasena previa para que nadie mas conserve acceso.
+      await client.query('UPDATE usuarios SET password_hash=$1 WHERE id=$2', [await hashPassword(makeToken()), user.id]);
+      await client.query('UPDATE sesiones_usuario SET revocado_en=now() WHERE usuario_id=$1 AND revocado_en IS NULL', [user.id]);
+    }
+    await client.query('UPDATE usuarios SET google_sub=$1, correo_verificado_en=COALESCE(correo_verificado_en, now()) WHERE id=$2', [perfil.sub, user.id]);
     const token = makeToken();
     await client.query(`INSERT INTO sesiones_usuario (usuario_id, token_hash, expira_en) VALUES ($1,$2, now() + INTERVAL '7 days')`, [user.id, tokenHash(token)]);
     await client.query('COMMIT');

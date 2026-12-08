@@ -1,17 +1,19 @@
 // A qué panel pertenece cada cuenta y qué secciones lleva su menú lateral.
-// Toda cuenta nueva empieza como voluntariado; la administración le suma después
-// el rol de institución (representante) o de administración. Manda el rol más alto.
+// Versión 2: el voluntariado y las instituciones se registran por separado. Una cuenta institucional
+// no tiene rol hasta que la administración la autoriza. Manda el rol más alto.
+// Una cuenta sin rol no tiene panel (null): no se supone que sea voluntariado.
 
 export function rolPrincipal(user) {
   const roles = user?.roles || [];
   if (roles.includes('administrador')) return 'admin';
   if (roles.includes('representante')) return 'institucion';
-  return 'voluntario';
+  if (roles.includes('voluntario')) return 'voluntario';
+  return null;
 }
 
 export const INICIO_PANEL = { admin: '/admin', institucion: '/panel-institucional', voluntario: '/mi-espacio' };
 export const NOMBRE_PANEL = { admin: 'Administración', institucion: 'Panel institucional', voluntario: 'Mi espacio' };
-export const panelDe = (user) => INICIO_PANEL[rolPrincipal(user)];
+export const panelDe = (user) => INICIO_PANEL[rolPrincipal(user)] || '/';
 
 const PUBLICAS = { to: '/jornadas', label: 'Jornadas públicas', icon: 'globe', externo: true, activo: false };
 
@@ -24,7 +26,6 @@ export function navInstitucion({ vista = null, publicadas = 0, pendientes = 0 } 
     { to: `${B}?vista=postulaciones`, label: 'Postulaciones', icon: 'inbox', activo: vista === 'postulaciones', badge: pendientes ? String(pendientes) : null, badgeSr: `${pendientes} por revisar`, tono: 'alerta' },
     { to: `${B}?vista=nueva`, label: 'Nueva jornada', icon: 'plus', activo: vista === 'nueva' },
     { to: `${B}?vista=seguimiento`, label: 'Seguimiento', icon: 'follow', activo: vista === 'seguimiento' },
-    { to: '/instituciones/solicitar', label: 'Solicitudes institucionales', icon: 'building' },
     PUBLICAS,
   ];
 }
@@ -46,7 +47,6 @@ export function navVoluntariado({ esVoluntario = true, pendientes = 0 } = {}) {
     { to: '/mi-espacio', label: 'Inicio', icon: 'grid', end: true },
     esVoluntario && { to: '/mis-postulaciones', label: 'Mis postulaciones', icon: 'flag', badge: pendientes ? String(pendientes) : null, badgeSr: `${pendientes} en revisión` },
     esVoluntario && { to: '/mi-perfil-voluntario', label: 'Mi perfil', icon: 'user' },
-    { to: '/instituciones/solicitar', label: 'Registrar institución', icon: 'building' },
     { to: '/jornadas', label: 'Explorar jornadas', icon: 'calendar', externo: true, activo: false },
   ].filter(Boolean);
 }

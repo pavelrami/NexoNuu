@@ -11,13 +11,15 @@
     "db:migrate:recovery": "node src/scripts/migrateRecovery.js",
     "db:migrate:phone": "node src/scripts/migratePhone.js",
     "db:seed:voluntarios": "node src/scripts/seedVolunteerCatalogs.js",
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1",
     "db:migrate:postulaciones": "node src/scripts/migratePostulaciones.js",
     "db:migrate:admin": "node src/scripts/migrateAdmin.js",
     "admin:bootstrap": "node src/scripts/bootstrapAdmin.js",
     "db:migrate:jornadas": "node src/scripts/migrateJornadaLifecycle.js",
     "db:migrate:plataforma": "node src/scripts/migratePlataforma.js",
-    "db:seed:demo": "node src/scripts/seedDemo.js"
+    "db:seed:demo": "node src/scripts/seedDemo.js",
+    "db:migrate:acceso": "node src/scripts/migrar.js 010_acceso_y_privacidad.sql",
+    "db:probar-migraciones": "node src/scripts/probarMigraciones.js"
   },
   "dependencies": {
     "dotenv": "^17.2.0",

@@ -429,3 +429,27 @@
 @media (max-width:420px){.rol-elegir{grid-template-columns:1fr}}
 .rol-elegir input[type=radio]{width:18px!important;height:18px!important;min-height:0!important;padding:0!important;margin:2px 0 0!important;flex:none;border:0;box-shadow:none}
 .rol-elegir span{text-align:left}
+
+/* ===== Versión 2 · Incremento E: registro separado, casillas, aviso de privacidad ===== */
+.registro-org{border:1.5px solid var(--linea-2);border-radius:12px;padding:12px 14px 14px;margin:8px 0 2px;display:flex;flex-direction:column;gap:8px}
+.registro-org legend{font-size:.9rem;font-weight:700;color:var(--tinta);padding:0 6px}
+.registro-org select,.registro-org textarea{width:100%;padding:12px 14px;border:1.5px solid var(--linea-2);border-radius:12px;font:inherit;font-size:1rem;color:var(--tinta);background:#fff}
+.registro-org textarea{resize:vertical;min-height:110px}
+.registro-org select:focus,.registro-org textarea:focus{outline:none;border-color:var(--verde-600);box-shadow:0 0 0 4px rgba(29,138,115,.16)}
+.registro-casillas{display:grid;gap:10px;margin-top:8px}
+.casilla{display:flex!important;align-items:flex-start;gap:10px;font-weight:400!important;font-size:.88rem!important;line-height:1.5;color:var(--tinta);cursor:pointer;margin:0!important}
+.casilla input[type=checkbox]{width:20px!important;height:20px!important;min-height:0!important;padding:0!important;margin:1px 0 0!important;flex:none;accent-color:var(--verde-700);box-shadow:none}
+.casilla a{color:var(--verde-700);font-weight:700;text-decoration:underline}
+.auth-info{border-radius:10px;padding:11px 14px;font-size:.88rem;line-height:1.5;background:var(--ocre-100);color:#6f4309;border:1px solid var(--ocre-300)}
+.aviso-privacidad{max-width:860px}
+.aviso-privacidad h2{font-size:1.2rem;margin:30px 0 10px}
+.aviso-privacidad p,.aviso-privacidad li{line-height:1.7;color:var(--tinta-2)}
+.aviso-privacidad ul{padding-left:20px;display:grid;gap:6px}
+.aviso-pendiente{background:var(--ocre-100);color:#6f4309;border:1px dashed var(--ocre-500);border-radius:6px;padding:1px 6px;font-weight:700}
+.aviso-nota{margin-top:28px;padding:12px 14px;border-left:4px solid var(--ocre-500);background:var(--menta-50);font-size:.85rem}
+.p-aceptaciones{display:grid;gap:10px;margin:0 0 18px;padding:16px 18px;border:1.5px solid var(--ocre-300);border-radius:14px;background:var(--ocre-100)}
+.p-aceptaciones p{margin:0;font-size:.9rem;line-height:1.55}
+.p-aceptaciones-t{display:flex;align-items:center;gap:8px;color:#6f4309}
+.p-aceptaciones .btn{justify-self:start}
+.p-lista--sub{margin:8px 0}
+.panel-inst-app-list .casilla span{color:var(--tinta);font-size:.85rem}

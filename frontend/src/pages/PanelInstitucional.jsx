@@ -51,6 +51,8 @@ export default function PanelInstitucional() {
   const [solicitudes, setSolicitudes] = useState({ jornadaId: '', lista: [], cupo: null, puedeDecidir: false });
   const [loadingS, setLoadingS] = useState(false);
   const [recientes, setRecientes] = useState({ cargando: false, lista: [] });
+  // RN-19: la institución marca que comprobó la mayoría de edad antes de aceptar (id de postulación → true).
+  const [edadOk, setEdadOk] = useState({});
   const [filtroJ, setFiltroJ] = useState('todas');
   const [textoJ, setTextoJ] = useState(buscarQ);
   const conservarMsg = useRef(false);
@@ -129,10 +131,11 @@ export default function PanelInstitucional() {
 
   async function decideApplication(jornadaId, id, estado, nombre) {
     const verb = estado === 'aceptada' ? 'aceptar' : 'rechazar';
+    if (estado === 'aceptada' && !edadOk[id]) { setError('Antes de aceptar, comprueba que la persona tiene 18 años o más y marca la casilla.'); return; }
     if (!window.confirm(`¿Deseas ${verb} la postulación de ${nombre}? Le avisaremos por correo.`)) return;
     setBusy(true); setError(''); setSuccess('');
     try {
-      const r = await decideRepresentativeApplication(selected, jornadaId, id, estado);
+      const r = await decideRepresentativeApplication(selected, jornadaId, id, estado, estado === 'aceptada' && edadOk[id] === true);
       setSuccess(r.message);
       if (solicitudes.jornadaId === String(jornadaId)) await loadApplications(jornadaId);
       await refresh(selected);
@@ -261,8 +264,7 @@ export default function PanelInstitucional() {
                 <Avatar nombre={p.voluntario} size={40} />
                 <span className="p-lista-txt"><strong>{p.voluntario}</strong><small>{p.jornada}</small><small>{p.comunidad ? `${p.comunidad} · ` : ''}Se postuló {haceCuanto(p.creadaEn)}</small></span>
                 <span className="p-lista-acc">
-                  {p.puedeDecidir && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => decideApplication(p.jornadaId, p.id, 'aceptada', p.voluntario)}>Aceptar</button>}
-                  <Link className="btn btn-outline btn-sm" to={`${BASE}?vista=postulaciones&j=${p.jornadaId}`}>Detalles</Link>
+                  <Link className="btn btn-primary btn-sm" to={`${BASE}?vista=postulaciones&j=${p.jornadaId}`}>Revisar<span className="sr-only">: {p.voluntario}</span></Link>
                 </span>
               </li>)}</ul>}
             {recientes.lista.length > 4 && <Link className="p-link" to={`${BASE}?vista=postulaciones`}>Ver las {recientes.lista.length} pendientes <Icon name="arrow" size={14} /></Link>}
@@ -358,9 +360,14 @@ export default function PanelInstitucional() {
                   {p.correo && <><dt>Contacto</dt><dd><a href={`mailto:${p.correo}`}>{p.correo}</a></dd></>}
                 </dl>
                 {p.biografia && <p className="postulante-bio">“{p.biografia}”</p>}
-                <small>Se postuló {haceCuanto(p.creadaEn)}</small>
+                <small>Se postuló {haceCuanto(p.creadaEn)}{p.mayorEdadDeclarada ? ' · declaró tener 18 años o más' : ' · no ha declarado su mayoría de edad'}</small>
+                {p.edadComprobadaEn && <small className="ok-texto">Mayoría de edad comprobada por la institución el {fechaCorta(p.edadComprobadaEn)}.</small>}
+                {p.estado === 'pendiente' && solicitudes.puedeDecidir && <label className="casilla">
+                  <input type="checkbox" checked={!!edadOk[p.id]} disabled={busy} onChange={(e) => setEdadOk((o) => ({ ...o, [p.id]: e.target.checked }))} />
+                  <span>Comprobé que <strong>{p.voluntario}</strong> tiene 18 años o más (por ejemplo, con una identificación en la entrevista). No guardes copias.</span>
+                </label>}
                 {p.estado === 'pendiente' && solicitudes.puedeDecidir && <div className="panel-inst-app-actions">
-                  <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => decideApplication(jPost, p.id, 'aceptada', p.voluntario)}><Icon name="check" size={15} /> Aceptar</button>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={busy || !edadOk[p.id]} title={edadOk[p.id] ? undefined : 'Primero marca la comprobación de edad'} onClick={() => decideApplication(jPost, p.id, 'aceptada', p.voluntario)}><Icon name="check" size={15} /> Aceptar</button>
                   <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => decideApplication(jPost, p.id, 'rechazada', p.voluntario)}>Rechazar</button>
                 </div>}
               </li>)}</ul>}
@@ -438,9 +445,8 @@ export default function PanelInstitucional() {
         : instituciones.length === 0 ? <>
           <PanelCabeza kicker="Coordinar · Representación institucional" titulo="Panel institucional" />
           {mensajes}
-          <Vacio icono="building" titulo="No tienes instituciones autorizadas"
-            accion={<Link className="btn btn-outline btn-sm" to="/instituciones/solicitar">Ver mis solicitudes</Link>}>
-            Una solicitud en revisión todavía no permite gestionar jornadas. Cuando la administración la verifique y autorice tu representación, aquí podrás publicar jornadas.
+          <Vacio icono="building" titulo="No tienes instituciones autorizadas">
+            Tu cuenta no tiene una institución activa. Si crees que es un error, escribe a la administración de Nexo Ñuu.
           </Vacio>
         </>
         : <>{vista === 'general' && mensajes}{vistaActual()}</>}

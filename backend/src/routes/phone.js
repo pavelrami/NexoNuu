@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
-import { hashPassword, verifyPassword, readCookie, tokenHash } from '../lib/security.js';
+import { hashPassword, verifyPassword } from '../lib/security.js';
+import { exigirSesion } from './sesion.js';
 import { limitRequests, sameOriginWrite } from '../lib/limits.js';
 import { makeOtp, maskedPhone, normalizeMxPhone } from '../lib/phone.js';
 
@@ -10,16 +11,11 @@ router.use((req, res, next) => {
   if (!pool) return res.status(503).json({ message: 'La base de datos no esta configurada.' });
   next();
 });
-router.use(async (req, res, next) => {
-  const raw = readCookie(req.get('cookie') || '');
-  if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return res.status(401).json({ code: 'SIN_SESION', message: 'Inicia sesion.' });
+// Sesión vigente de una cuenta con acceso (RN-14): una cuenta sin rol no llega aquí.
+router.use(exigirSesion(), async (req, res, next) => {
   try {
-    const result = await pool.query(`SELECT u.id, u.telefono_e164, u.telefono_verificado_en
-      FROM sesiones_usuario s JOIN usuarios u ON u.id=s.usuario_id
-      WHERE s.token_hash=$1 AND s.revocado_en IS NULL AND s.expira_en > now()
-      AND u.estado='activo' AND u.correo_verificado_en IS NOT NULL`, [tokenHash(raw)]);
-    if (!result.rowCount) return res.status(401).json({ code: 'SIN_SESION', message: 'Sesion caducada.' });
-    req.authUser = result.rows[0];
+    const r = await pool.query('SELECT id, telefono_e164, telefono_verificado_en FROM usuarios WHERE id=$1', [req.cuenta.id]);
+    req.authUser = r.rows[0];
     next();
   } catch (error) {
     console.error('Error de sesion telefono:', error.code || error.message);

@@ -25,9 +25,9 @@ const capacidades = [
 ];
 
 const proceso = [
-  ['Solicitud', 'Una cuenta con correo verificado presenta los datos de la institución. Enviar la solicitud no concede permisos.'],
+  ['Registro', 'La institución crea su propia cuenta con los datos de la organización. La cuenta no puede entrar mientras esté en revisión.'],
   ['Revisión', 'La administración revisa la información y decide verificarla o rechazarla, con motivo.'],
-  ['Autorización', 'Se autoriza a cada representante de forma individual; los permisos se pueden revocar.'],
+  ['Autorización', 'Al aprobarla, su representante ya puede entrar. Si se rechaza o se revoca, la cuenta queda sin acceso.'],
   ['Operación', 'El representante publica jornadas y coordina postulaciones de su propia institución.'],
 ];
 
@@ -43,7 +43,8 @@ export default function Instituciones() {
   useMotion(ref, subrayar, []);
   const esRepresentante = user?.roles?.includes('representante');
   const esAdmin = user?.roles?.includes('administrador');
-  const destino = user ? '/instituciones/solicitar' : '/iniciar-sesion';
+  // Versión 2: la institución se registra con su propia cuenta, separada del voluntariado.
+  const destino = '/registro?tipo=institucion';
   const referencias = PROGRAMAS.filter((p) => ['ieea', 'inea', 'anuies'].includes(p.id));
 
   return <div className="inst-page2" ref={ref}>
@@ -52,7 +53,7 @@ export default function Instituciones() {
         <span className="eyebrow eyebrow--ocre" data-reveal><span className="eyebrow-dot" /> Tecnología con propósito comunitario</span>
         <h1 data-reveal>Espacio para <span className="subrayado" data-subraya>instituciones</span></h1>
         <div className="hero-actions" data-reveal>
-          <Link className="btn btn-primary btn-lg" to={destino}>{user ? 'Registrar institución' : 'Iniciar sesión para registrar'} <Icon name="arrow" size={18} /></Link>
+          <Link className="btn btn-primary btn-lg" to={destino}>Registrar institución <Icon name="arrow" size={18} /></Link>
           <Link className="btn btn-outline btn-lg" to="/">Volver al inicio</Link>
         </div>
         {(esRepresentante || esAdmin) && <div className="inst-accesos" data-reveal>
@@ -129,7 +130,7 @@ export default function Instituciones() {
           <strong>Registro institucional</strong>
           <p>Presenta tu institución y consulta el estado de la revisión. Usa datos reales solo si tienes autorización para representarla.</p>
         </div>
-        <Link className="btn btn-primary" to={destino}>{user ? 'Solicitar registro institucional' : 'Iniciar sesión para solicitar registro'} <Icon name="arrow" size={17} /></Link>
+        <Link className="btn btn-primary" to={destino}>Registrar una institución <Icon name="arrow" size={17} /></Link>
       </div>
     </section>
   </div>;

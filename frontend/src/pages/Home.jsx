@@ -24,7 +24,7 @@ const modulos = [
 ];
 
 const ladoInstitucion = [
-  ['Solicita su registro', 'Una persona autorizada presenta a la institución. Enviar la solicitud no da permisos.'],
+  ['Registra su cuenta', 'La institución se registra aparte del voluntariado. Su cuenta no entra hasta que la administración la autoriza.'],
   ['Se verifica', 'La administración revisa la institución y autoriza a sus representantes.'],
   ['Publica jornadas', 'Con comunidad, fecha, cupo, descripción y lenguas requeridas.'],
 ];

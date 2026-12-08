@@ -8,7 +8,7 @@ import DetalleJornada from './pages/DetalleJornada.jsx';
 import MisPostulaciones from './pages/MisPostulaciones.jsx';
 import Voluntariado from './pages/Voluntariado.jsx';
 import Instituciones from './pages/Instituciones.jsx';
-import SolicitarInstitucion from './pages/SolicitarInstitucion.jsx';
+import AvisoPrivacidad from './pages/AvisoPrivacidad.jsx';
 import AdminPanel from './pages/AdminPanel.jsx';
 import PanelInstitucional from './pages/PanelInstitucional.jsx';
 import Seguimiento from './pages/Seguimiento.jsx';
@@ -27,7 +27,7 @@ import { gsap, RM, initLenis, requestRefresh, safe, scrollToTop, watchLayout } f
 import './panel.css';
 
 // Rutas privadas que se muestran como panel (menú lateral, sin la cabecera pública).
-const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/instituciones/solicitar', '/panel-institucional', '/admin'];
+const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/panel-institucional', '/admin'];
 const esPanel = (p) => PANEL.some((r) => p === r || p.startsWith(`${r}/`));
 
 function Private({ children }) {
@@ -68,6 +68,9 @@ export default function App() {
     <Route path="/seguimiento" element={<Seguimiento/>}/>
     <Route path="/iniciar-sesion" element={<Login/>}/>
     <Route path="/registro" element={<Registro/>}/>
+    <Route path="/aviso-de-privacidad" element={<AvisoPrivacidad/>}/>
+    {/* Versión 2: las instituciones se registran con su propia cuenta */}
+    <Route path="/instituciones/solicitar" element={<Navigate to="/registro?tipo=institucion" replace/>}/>
     <Route path="/verificar-correo" element={<VerificarCorreo/>}/>
     <Route path="/olvide-contrasena" element={<OlvideContrasena/>}/>
     <Route path="/restablecer-contrasena" element={<RestablecerContrasena/>}/>
@@ -79,7 +82,6 @@ export default function App() {
       <Route path="/mi-espacio" element={<SoloVoluntariado><MiEspacio/></SoloVoluntariado>}/>
       <Route path="/mis-postulaciones" element={<SoloVoluntariado><MisPostulaciones/></SoloVoluntariado>}/>
       <Route path="/mi-perfil-voluntario" element={<SoloVoluntariado><PerfilVoluntario/></SoloVoluntariado>}/>
-      <Route path="/instituciones/solicitar" element={<SolicitarInstitucion/>}/>
     </Route>
     <Route path="/panel-institucional" element={<Private><SoloRepresentantes><PanelInstitucional/></SoloRepresentantes></Private>}/>
     <Route path="/admin" element={<AdminOnly><AdminPanel/></AdminOnly>}/>

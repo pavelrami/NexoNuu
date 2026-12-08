@@ -1,0 +1,19 @@
+// Declaración de mayoría de edad y aceptación del aviso de privacidad (DEC-02, RN-19, RN-27).
+// El servidor decide la versión vigente del aviso: nunca confía en la que mande el navegador.
+// Al cambiar el texto del aviso se cambia esta versión y el sistema vuelve a pedir la aceptación.
+export const AVISO_VERSION = '2026-12-08';
+
+/** Lo que falta aceptar. La edad solo se pide al voluntariado; las instituciones solo aceptan el aviso. */
+export function aceptacionesPendientes({ roles = [], tipoRegistro = 'voluntariado', avisoVersion = null, mayorEdadEn = null } = {}) {
+  const pideEdad = tipoRegistro !== 'institucion' && (roles.length === 0 || roles.includes('voluntario'));
+  const aviso = avisoVersion !== AVISO_VERSION;
+  const edad = pideEdad && !mayorEdadEn;
+  return { aviso, edad, completas: !aviso && !edad };
+}
+
+/** Registro: casillas que deben llegar marcadas (true estricto, no "true" ni 1). */
+export function validarAceptacionesRegistro(body, tipo = 'voluntariado') {
+  if (body?.aceptaAviso !== true) return { ok: false, message: 'Para crear la cuenta debes aceptar el aviso de privacidad.' };
+  if (tipo === 'voluntariado' && body?.mayorEdad !== true) return { ok: false, message: 'Para participar como voluntariado debes declarar que tienes 18 años o más.' };
+  return { ok: true };
+}

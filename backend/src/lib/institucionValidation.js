@@ -29,3 +29,15 @@ export function normalizeInstitutionRequest(input) {
   }
   return { ok: true, value: { nombre, tipo: tipo || null, descripcion, sitioWeb: sitioWeb || null } };
 }
+
+// CLUNI: Clave Única de Inscripción al Registro Federal de las OSC. Es opcional porque no toda
+// institución es una organización de la sociedad civil. No se verificó el formato oficial, así que
+// solo se limita la longitud y los caracteres; la administración la coteja antes de autorizar.
+export function normalizarCluni(valor) {
+  if (valor === undefined || valor === null || valor === '') return { ok: true, value: null };
+  if (typeof valor !== 'string') return { ok: false, message: 'La CLUNI debe ser texto.' };
+  const cluni = valor.trim().toUpperCase().replace(/\s+/g, '');
+  if (!cluni) return { ok: true, value: null };
+  if (cluni.length > 20 || !/^[A-Z0-9-]+$/.test(cluni)) return { ok: false, message: 'La CLUNI tiene como máximo 20 letras, números o guiones.' };
+  return { ok: true, value: cluni };
+}

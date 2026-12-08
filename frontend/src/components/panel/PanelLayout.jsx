@@ -6,6 +6,7 @@ import { Topo } from '../Adornos.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { gsap, RM, M, safe, drawPrep, lockScroll } from '../../motion/motion.js';
 import { Avatar, hoyLargo } from './piezas.jsx';
+import AvisoAceptaciones from './AvisoAceptaciones.jsx';
 
 // Estructura común de los tres paneles: menú lateral que se desliza (celular) o se contrae
 // (escritorio), barra superior con búsqueda, avisos y fecha, y el contenido.
@@ -177,6 +178,7 @@ export default function PanelLayout({ rol, nav = [], identidad, titulo, subtitul
       </header>
       <main id="contenido-panel" className="p-main" tabIndex={-1}>
         {formBuscar(true)}
+        <AvisoAceptaciones />
         {children}
       </main>
     </div>

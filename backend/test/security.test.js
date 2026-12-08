@@ -21,3 +21,9 @@ test('valida datos y no almacena tokens en claro', () => {
   assert.ok(sessionCookie(token).includes('HttpOnly'));
   assert.equal(readCookie(`otro=valor; nexo_sesion=${token}`), token);
 });
+test('RNF-08: contraseñas nuevas de 15 a 128 caracteres', () => {
+  assert.equal(validPassword('a'.repeat(14)), false);
+  assert.equal(validPassword('a'.repeat(15)), true);
+  assert.equal(validPassword('a'.repeat(128)), true);
+  assert.equal(validPassword('a'.repeat(129)), false);
+});

@@ -26,3 +26,21 @@ export function rutaSegura(ruta) {
   if (ruta.startsWith('/api')) return '/mi-espacio';
   return ruta.slice(0, 200);
 }
+
+/**
+ * Qué hacer con una persona que regresa de Google (RN-14). Función pura, probada con dobles.
+ * El acceso se revisa ANTES de modificar la cuenta: si se rechaza, no se verifica el correo,
+ * no se cambia la contraseña y no se crea sesión. Google no crea cuentas nuevas: quien no
+ * tiene cuenta va al registro, donde declara su edad y acepta el aviso de privacidad.
+ * @param {object|null} usuario  fila de la cuenta con ese correo o ese identificador de Google
+ * @param {string} sub           identificador de Google que acaba de llegar
+ * @param {(u:object)=>{ok:boolean, code?:string}} revisarAcceso  normalmente decidirAcceso
+ */
+export function decidirGoogle({ usuario, sub, revisarAcceso }) {
+  if (!usuario) return { accion: 'registro' };
+  if (usuario.google_sub && usuario.google_sub !== sub) return { accion: 'rechazar', code: 'GOOGLE_OTRA_CUENTA' };
+  // Google demuestra que la persona controla el correo; por eso se evalúa como verificado.
+  const acceso = revisarAcceso({ ...usuario, correoVerificado: true });
+  if (!acceso.ok) return { accion: 'rechazar', code: acceso.code };
+  return { accion: 'entrar', verificarCorreo: !usuario.correo_verificado_en, vincular: !usuario.google_sub };
+}

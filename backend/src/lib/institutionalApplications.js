@@ -8,6 +8,10 @@ export function canManageApplications(jornada, { demo = false, ahora = Date.now(
 export function validateApplicationDecision(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, message: 'Solicitud invalida.' };
   if (!['aceptada', 'rechazada'].includes(body.estado)) return { ok: false, message: 'Decision invalida.' };
+  // RN-19: la institución confirma que comprobó la mayoría de edad antes de aceptar.
+  if (body.estado === 'aceptada' && body.edadComprobada !== true) {
+    return { ok: false, status: 422, code: 'EDAD_NO_COMPROBADA', message: 'Antes de aceptar, confirma que comprobaste que la persona tiene 18 años o más.' };
+  }
   return { ok: true, estado: body.estado };
 }
 export function canAcceptWithCapacity({ cupo, ocupados }) {

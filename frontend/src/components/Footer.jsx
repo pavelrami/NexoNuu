@@ -29,7 +29,8 @@ export default function Footer() {
       <nav className="footer-col" aria-label="Participar" data-reveal>
         <strong>Participar</strong>
         <Link to="/registro">Crear cuenta de voluntariado</Link>
-        <Link to="/instituciones/solicitar">Registrar una institución</Link>
+        <Link to="/registro?tipo=institucion">Registrar una institución</Link>
+        <Link to="/aviso-de-privacidad">Aviso de privacidad</Link>
         <Link to="/mis-postulaciones">Mis postulaciones</Link>
         <Link to="/iniciar-sesion">Iniciar sesión</Link>
       </nav>

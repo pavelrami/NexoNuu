@@ -244,7 +244,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   function vistaSolicitudes() {
     return <>
       <PanelCabeza kicker="Administración · Solicitudes" titulo="Solicitudes por revisar">
-        Revisa la evidencia de cada institución y autoriza a sus representantes. Cada decisión pide un motivo y queda registrada.
+        {plural(pendientesInst.length, 'institución espera', 'instituciones esperan')} revisión. Las más antiguas aparecen primero. Cada decisión pide un motivo, queda registrada y se avisa por correo.
       </PanelCabeza>
       {mensajes}
       <div className="p-col">
@@ -252,13 +252,24 @@ export default function AdminPanel({ inicial = 'resumen' }) {
           {pendientesInst.length === 0 ? <Vacio icono="check" titulo="No hay instituciones pendientes" />
             : pendientesInst.map((inst) => <article className="p-item" key={inst.id}>
               <div className="p-item-cab"><h3>{inst.nombre}</h3><Estado value={inst.estado_verificacion} /></div>
-              <p><strong>Tipo:</strong> {inst.tipo || 'No indicado'} · Solicitada el {fechaMedia(inst.creado_en)}</p>
+              <p><strong>Tipo:</strong> {inst.tipo || 'No indicado'} · <strong>CLUNI:</strong> {inst.cluni || 'No indicada'}</p>
+              <p><strong>Solicitada:</strong> {fechaMedia(inst.creado_en)} ({haceCuanto(inst.creado_en)})</p>
               <p>{inst.descripcion || 'Sin descripción'}</p>
               {inst.sitio_web && <p><a className="fuente" href={inst.sitio_web} target="_blank" rel="noopener noreferrer">Sitio web declarado (no verificado) <Icon name="arrowUpRight" size={13} /></a></p>}
-              <p className="p-nota">Solicitante: {(inst.solicitantes || []).map((p) => `${p.nombre} (${p.correo})`).join(', ') || 'sin persona vinculada'}</p>
+              <ul className="p-lista p-lista--sub">{(inst.solicitantes || []).map((p) => <li key={p.id}>
+                <span className="p-lista-txt"><strong>{p.nombre}</strong><small>{p.correo}</small></span>
+                <span className="p-chips">
+                  {p.correoConfirmado ? <Chip tono="ok" icono="check">Correo confirmado</Chip> : <Chip tono="aviso" icono="info">Correo sin confirmar</Chip>}
+                  {p.tipoRegistro !== 'institucion' && <Chip tono="alerta">Solicitud antigua desde voluntariado</Chip>}
+                </span>
+              </li>)}</ul>
+              {(inst.solicitantes || []).some((p) => p.tipoRegistro !== 'institucion') && <p className="p-nota">Se hizo desde una cuenta de voluntariado: no puede aprobarse (una cuenta no puede ser voluntariado y representante). Al rechazarla, la persona conserva su cuenta de voluntariado.</p>}
+              {(inst.solicitantes || []).some((p) => !p.correoConfirmado) && <p className="p-nota">Podrás aprobarla cuando la persona confirme su correo.</p>}
               <div className="p-acciones">
-                <AccionConMotivo etiqueta="Aprobar institución" variante="primary" confirmar="Aprobar" ayuda="Evidencia revisada (mínimo 10 caracteres). Al aprobar, quien la solicitó pasa de voluntariado a institución" onConfirm={(m) => hacer(() => decideInstitution(inst.id, 'aprobar', m))} />
-                <AccionConMotivo etiqueta="Rechazar" confirmar="Rechazar" peligro onConfirm={(m) => hacer(() => decideInstitution(inst.id, 'rechazar', m))} />
+                <AccionConMotivo etiqueta="Aprobar institución" variante="primary" confirmar="Aprobar"
+                  disabled={(inst.solicitantes || []).length === 0 || (inst.solicitantes || []).some((p) => !p.correoConfirmado || p.tipoRegistro !== 'institucion')}
+                  ayuda="Evidencia revisada (mínimo 10 caracteres). Al aprobar, su representante podrá iniciar sesión" onConfirm={(m) => hacer(() => decideInstitution(inst.id, 'aprobar', m))} />
+                <AccionConMotivo etiqueta="Rechazar" confirmar="Rechazar" peligro ayuda="Motivo (mínimo 10 caracteres). Se envía por correo y la cuenta queda sin acceso" onConfirm={(m) => hacer(() => decideInstitution(inst.id, 'rechazar', m))} />
               </div>
             </article>)}
         </Tarjeta>
@@ -267,8 +278,15 @@ export default function AdminPanel({ inicial = 'resumen' }) {
             : pendientesRep.map((p) => <article className="p-item" key={`${p.inst.id}-${p.id}`}>
               <div className="p-item-cab"><span className="p-postulante"><Avatar nombre={p.nombre} size={36} /><h3>{p.nombre}</h3></span><Estado value="pendiente" /></div>
               <p>{p.correo} · quiere representar a <strong>{p.inst.nombre}</strong></p>
+              <span className="p-chips">
+                {p.correoConfirmado ? <Chip tono="ok" icono="check">Correo confirmado</Chip> : <Chip tono="aviso" icono="info">Correo sin confirmar</Chip>}
+                {p.tipoRegistro !== 'institucion' && <Chip tono="alerta">Solicitud antigua desde voluntariado</Chip>}
+              </span>
+              {p.tipoRegistro !== 'institucion' && <p className="p-nota">Una cuenta de voluntariado no puede ser representante. Cancela la solicitud: la persona conserva su cuenta y recibe por correo cómo registrar la institución con otro correo.</p>}
               <div className="p-acciones">
-                <AccionConMotivo etiqueta="Autorizar representante" variante="primary" confirmar="Autorizar" disabled={String(p.id) === String(user.id)} onConfirm={(m) => hacer(() => decideRepresentative(p.inst.id, p.id, 'autorizar', m))} />
+                {p.tipoRegistro === 'institucion'
+                  ? <AccionConMotivo etiqueta="Autorizar representante" variante="primary" confirmar="Autorizar" disabled={String(p.id) === String(user.id) || !p.correoConfirmado} onConfirm={(m) => hacer(() => decideRepresentative(p.inst.id, p.id, 'autorizar', m))} />
+                  : <AccionConMotivo etiqueta="Cancelar solicitud antigua" confirmar="Cancelar solicitud" peligro ayuda="Motivo (mínimo 10 caracteres). Se envía por correo" onConfirm={(m) => hacer(() => decideRepresentative(p.inst.id, p.id, 'revocar', m))} />}
               </div>
             </article>)}
         </Tarjeta>

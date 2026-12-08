@@ -46,7 +46,10 @@ async function authRequest(path, { method = 'GET', payload } = {}) {
   }
   return data;
 }
-export const register = (nombre, correo, password) => authRequest('registro', { method: 'POST', payload: { nombre, correo, password } });
+// Incremento E: el registro envía la declaración de edad y la aceptación del aviso (casillas marcadas por la persona).
+export const register = (nombre, correo, password, { mayorEdad, aceptaAviso }) => authRequest('registro', { method: 'POST', payload: { nombre, correo, password, mayorEdad, aceptaAviso } });
+export const registerInstitucion = (payload) => authRequest('registro-institucion', { method: 'POST', payload });
+export const registrarAceptaciones = (payload) => authRequest('aceptaciones', { method: 'POST', payload });
 export const verifyEmail = (token) => authRequest('verificar-correo', { method: 'POST', payload: { token } });
 export const resendVerification = (correo) => authRequest('reenviar-verificacion', { method: 'POST', payload: { correo } });
 export const login = (correo, password) => authRequest('login', { method: 'POST', payload: { correo, password } });
@@ -113,7 +116,6 @@ async function institutionRequest(path, { method='GET', payload }={}) {
   return data;
 }
 export const getInstitutionRequests=()=>institutionRequest('mis-solicitudes');
-export const submitInstitutionRequest=(data)=>institutionRequest('solicitudes', { method:'POST', payload:data });
 
 // Incremento 5.2: exclusivamente administradores (validacion real en Express).
 async function adminRequest(path,{method='GET',payload}={}) {
@@ -145,7 +147,8 @@ export const publishRepresentativeDemo=(id,jornadaId)=>representativeRequest(`in
 
 // Incremento 5.4: consultas y decisiones exclusivas de representantes.
 export const getRepresentativeApplications=(id,jornadaId)=>representativeRequest(`instituciones/${encodeURIComponent(id)}/jornadas/${encodeURIComponent(jornadaId)}/postulaciones`);
-export const decideRepresentativeApplication=(id,jornadaId,postulacionId,estado)=>representativeRequest(`instituciones/${encodeURIComponent(id)}/jornadas/${encodeURIComponent(jornadaId)}/postulaciones/${encodeURIComponent(postulacionId)}/decision`,{method:'PATCH',payload:{estado}});
+// RN-19: al aceptar, la institución confirma que comprobó la mayoría de edad (edadComprobada).
+export const decideRepresentativeApplication=(id,jornadaId,postulacionId,estado,edadComprobada=false)=>representativeRequest(`instituciones/${encodeURIComponent(id)}/jornadas/${encodeURIComponent(jornadaId)}/postulaciones/${encodeURIComponent(postulacionId)}/decision`,{method:'PATCH',payload:{estado,edadComprobada}});
 
 // Incremento 5.5: ciclo de vida DEMO con validacion de permisos y auditoria.
 export const editRepresentativeDraft = (institutionId, jornadaId, payload) =>

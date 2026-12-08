@@ -14,7 +14,8 @@ test('jornadas de demostracion solo con el modo demo activo',()=>{
  assert.equal(canManageApplications(demo,{demo:true}),true);
 });
 test('solo acepta dos decisiones de representante',()=>{
- assert.deepEqual(validateApplicationDecision({estado:'aceptada'}),{ok:true,estado:'aceptada'});
+ // Cambió con RN-19 (v2): aceptar exige confirmar que se comprobó la mayoría de edad.
+ assert.deepEqual(validateApplicationDecision({estado:'aceptada',edadComprobada:true}),{ok:true,estado:'aceptada'});
  assert.deepEqual(validateApplicationDecision({estado:'rechazada'}),{ok:true,estado:'rechazada'});
  assert.equal(validateApplicationDecision({estado:'administrador'}).ok,false);
  assert.equal(validateApplicationDecision(null).ok,false);
@@ -23,4 +24,10 @@ test('no acepta postulaciones por encima del cupo',()=>{
  assert.equal(canAcceptWithCapacity({cupo:1,ocupados:0}),true);
  assert.equal(canAcceptWithCapacity({cupo:1,ocupados:1}),false);
  assert.equal(canAcceptWithCapacity({cupo:0,ocupados:0}),false);
+});
+test('RN-19: aceptar sin comprobar la edad se rechaza con 422',()=>{
+ const r=validateApplicationDecision({estado:'aceptada'});
+ assert.equal(r.ok,false); assert.equal(r.status,422); assert.equal(r.code,'EDAD_NO_COMPROBADA');
+ assert.equal(validateApplicationDecision({estado:'aceptada',edadComprobada:'true'}).ok,false);
+ assert.equal(validateApplicationDecision({estado:'rechazada'}).ok,true);
 });

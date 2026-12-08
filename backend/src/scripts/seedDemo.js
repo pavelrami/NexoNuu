@@ -1,10 +1,11 @@
 // Datos de demostracion para ver la plataforma funcionando.
 // Uso:  npm.cmd run db:seed:demo -- --confirmar            (crea lo que falte; conserva contrasenas existentes)
-//       npm.cmd run db:seed:demo -- --confirmar --reiniciar-claves   (genera contrasenas nuevas para las 3 cuentas)
+//       npm.cmd run db:seed:demo -- --confirmar --reiniciar-claves   (genera contrasenas nuevas para las cuentas)
 // En un servidor con NODE_ENV=production agrega tambien --confirmar-produccion.
 //
 // Crea: una cuenta administradora, una cuenta institucional (representante de la
-// "Institucion Demostrativa Nexo Nuu"), una cuenta voluntaria con perfil, comunidades
+// "Institucion Demostrativa Nexo Nuu"), una cuenta voluntaria con perfil, una cuenta de
+// institucion EN REVISION (para mostrar que no puede entrar: RN-14), comunidades
 // reales de las ocho regiones y jornadas de demostracion (es_demo = TRUE, se muestran
 // con la etiqueta "Demostracion"). Las contrasenas se guardan en credenciales-demo.local.txt
 // (fuera de Git) y nunca en este archivo.
@@ -14,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { pool } from '../db.js';
 import { hashPassword, normalizeEmail, validEmail } from '../lib/security.js';
+import { AVISO_VERSION } from '../lib/aceptaciones.js';
 
 const args = process.argv.slice(2);
 if (!args.includes('--confirmar') || (process.env.NODE_ENV === 'production' && !args.includes('--confirmar-produccion'))) {
@@ -23,12 +25,16 @@ if (!args.includes('--confirmar') || (process.env.NODE_ENV === 'production' && !
 if (!pool) { console.error('DATABASE_URL no configurada'); process.exit(1); }
 const reiniciar = args.includes('--reiniciar-claves');
 
+// tipo: con qué formulario se registró la cuenta (versión 2). Todas tienen aceptado el aviso vigente;
+// solo el voluntariado declara la mayoría de edad (datos ficticios de demostración).
 const CUENTAS = [
-  { clave: 'admin', nombre: 'Administración Nexo Ñuu', correo: process.env.SEED_ADMIN_CORREO || 'admin@nexonuu.test', roles: ['administrador'] },
-  { clave: 'institucion', nombre: 'Representante Institución Demostrativa', correo: process.env.SEED_INSTITUCION_CORREO || 'institucion@nexonuu.test', roles: ['representante'] },
-  { clave: 'voluntario', nombre: 'Voluntaria de demostración', correo: process.env.SEED_VOLUNTARIO_CORREO || 'voluntario@nexonuu.test', roles: ['voluntario'] },
+  { clave: 'admin', nombre: 'Administración Nexo Ñuu', correo: process.env.SEED_ADMIN_CORREO || 'admin@nexonuu.test', roles: ['administrador'], tipo: 'voluntariado' },
+  { clave: 'institucion', nombre: 'Representante Institución Demostrativa', correo: process.env.SEED_INSTITUCION_CORREO || 'institucion@nexonuu.test', roles: ['representante'], tipo: 'institucion' },
+  { clave: 'voluntario', nombre: 'Voluntaria de demostración', correo: process.env.SEED_VOLUNTARIO_CORREO || 'voluntario@nexonuu.test', roles: ['voluntario'], tipo: 'voluntariado', mayorEdad: true },
+  { clave: 'en_revision', nombre: 'Representante de institución en revisión', correo: process.env.SEED_PENDIENTE_CORREO || 'en-revision@nexonuu.test', roles: [], tipo: 'institucion' },
 ];
 const INSTITUCION = 'Institución Demostrativa Nexo Ñuu';
+const INSTITUCION_PENDIENTE = 'Colectivo ficticio en revisión';
 
 // Comunidades reales de las ocho regiones de Oaxaca (nombre, municipio, region).
 const COMUNIDADES = [
@@ -99,6 +105,10 @@ try {
       ids[c.clave] = (await client.query(`INSERT INTO usuarios (nombre, correo, password_hash, estado, correo_verificado_en)
         VALUES ($1,$2,$3,'activo',now()) RETURNING id`, [c.nombre, correo, await hashPassword(claves[c.clave])])).rows[0].id;
     }
+    // Versión 2: tipo de registro y aceptaciones (aviso vigente; mayoría de edad solo en voluntariado).
+    await client.query(`UPDATE usuarios SET tipo_registro=$2::varchar, aviso_version=$3, aviso_aceptado_en=COALESCE(aviso_aceptado_en, now()),
+        mayor_edad_declarada_en=CASE WHEN $4::boolean THEN COALESCE(mayor_edad_declarada_en, now()) ELSE mayor_edad_declarada_en END
+      WHERE id=$1`, [ids[c.clave], c.tipo, AVISO_VERSION, c.mayorEdad === true]);
     for (const rol of c.roles) {
       await client.query('INSERT INTO usuario_rol (usuario_id, rol_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [ids[c.clave], roles[rol]]);
     }
@@ -114,6 +124,16 @@ try {
   }
   await client.query(`INSERT INTO institucion_usuario (institucion_id, usuario_id, estado) VALUES ($1,$2,'activo')
     ON CONFLICT (institucion_id, usuario_id) DO UPDATE SET estado='activo'`, [inst.id, ids.institucion]);
+
+  // 2b. Institucion ficticia EN REVISION: su cuenta no tiene rol y al iniciar sesion recibe 403 (RN-14).
+  //     Sirve para mostrar en la exposicion la bandeja de la administracion.
+  let pendiente = (await client.query('SELECT id FROM instituciones WHERE nombre=$1', [INSTITUCION_PENDIENTE])).rows[0];
+  if (!pendiente) {
+    pendiente = (await client.query(`INSERT INTO instituciones (nombre, tipo, descripcion, estado_verificacion)
+      VALUES ($1,'Institución ficticia de prueba','Organización ficticia que espera la verificación de la administración. Sirve para demostrar el flujo de revisión.','pendiente') RETURNING id`, [INSTITUCION_PENDIENTE])).rows[0];
+  }
+  await client.query(`INSERT INTO institucion_usuario (institucion_id, usuario_id, estado) VALUES ($1,$2,'pendiente')
+    ON CONFLICT (institucion_id, usuario_id) DO NOTHING`, [pendiente.id, ids.en_revision]);
 
   // 3. Comunidades
   const comunidad = {};
@@ -174,6 +194,7 @@ try {
       ...CUENTAS.filter((c) => claves[c.clave]).map((c) => `${c.clave.toUpperCase().padEnd(12)} ${normalizeEmail(c.correo)}   contraseña: ${claves[c.clave]}`),
       '',
       'Las cuentas que no aparecen aquí ya existían y conservan su contraseña.',
+      'EN_REVISION no puede iniciar sesión hasta que la administración apruebe su institución (RN-14).',
       'Para generar contraseñas nuevas: npm.cmd run db:seed:demo -- --confirmar --reiniciar-claves',
     ];
     await writeFile(ruta, `${lineas.join('\n')}\n`, { encoding: 'utf8', mode: 0o600 });
@@ -181,7 +202,7 @@ try {
   } else {
     console.log('Las cuentas ya existían: se conservaron sus contraseñas (usa --reiniciar-claves para generar nuevas).');
   }
-  console.log(`Listo: ${creadas} jornadas nuevas, ${COMUNIDADES.length} comunidades revisadas, 3 cuentas de demostración.`);
+  console.log(`Listo: ${creadas} jornadas nuevas, ${COMUNIDADES.length} comunidades revisadas, ${CUENTAS.length} cuentas de demostración (una institución en revisión).`);
   if (process.env.ALLOW_DEMO_POSTULACIONES !== '1') {
     console.log('AVISO: agrega ALLOW_DEMO_POSTULACIONES=1 en backend/.env para que las jornadas de demostración acepten postulaciones.');
   }

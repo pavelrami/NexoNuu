@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
-import { readCookie, tokenHash } from '../lib/security.js';
+import { exigirSesion } from './sesion.js';
 import { limitRequests, sameOriginWrite } from '../lib/limits.js';
 import { allowDemo, canApplyToJornada, telefonoObligatorio, validId } from '../lib/postulacionesRules.js';
+import { aceptacionesPendientes } from '../lib/aceptaciones.js';
 
 const router = Router();
 router.use((_req, res, next) => {
@@ -11,26 +12,8 @@ router.use((_req, res, next) => {
   next();
 });
 // Cada peticion identifica al voluntario a partir de su sesion; no aceptar usuario_id del cliente.
-router.use(async (req, res, next) => {
-  const raw = readCookie(req.get('cookie') || '');
-  if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return res.status(401).json({ code:'SIN_SESION', message:'Inicia sesion.' });
-  try {
-    const result = await pool.query(`
-      SELECT u.id, u.telefono_verificado_en IS NOT NULL AS telefono_verificado
-      FROM sesiones_usuario s JOIN usuarios u ON u.id=s.usuario_id
-      WHERE s.token_hash=$1 AND s.revocado_en IS NULL AND s.expira_en>now()
-        AND u.estado='activo' AND u.correo_verificado_en IS NOT NULL
-        AND EXISTS (SELECT 1 FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id
-                    WHERE ur.usuario_id=u.id AND r.codigo='voluntario')
-    `, [tokenHash(raw)]);
-    if (!result.rowCount) return res.status(403).json({code:'ACCESO_DENEGADO',message:'Se requiere una sesion de voluntariado verificada.'});
-    req.voluntario = result.rows[0];
-    next();
-  } catch (error) {
-    console.error('Error de autorizacion postulaciones:', error.code || error.message);
-    res.status(500).json({code:'PERMISOS_FALLIDOS',message:'No se pudieron verificar permisos.'});
-  }
-});
+// Sesión vigente de una cuenta con acceso (RN-14) y con el rol voluntario: 401 sin sesión, 403 sin permiso.
+router.use(exigirSesion({ rol: 'voluntario' }), (req, _res, next) => { req.voluntario = { id: req.cuenta.id, telefono_verificado: Boolean(req.cuenta.telefono_verificado_en), aviso_version: req.cuenta.aviso_version, mayor_edad_declarada_en: req.cuenta.mayor_edad_declarada_en, tipo_registro: req.cuenta.tipo_registro }; next(); });
 router.use((req,res,next) => ['POST','PUT','PATCH','DELETE'].includes(req.method) ? sameOriginWrite(req,res,next) : next());
 
 router.get('/mias', async (req,res) => {
@@ -54,6 +37,10 @@ router.get('/mias', async (req,res) => {
 router.post('/', limitRequests({prefix:'postular',max:12,windowMs:15*60_000}), async (req,res) => {
   const id = req.body?.jornadaId;
   if (!validId(String(id || ''))) return res.status(400).json({code:'JORNADA_INVALIDA',message:'Selecciona una jornada valida.'});
+  // RN-19 y RN-27: solo se postula quien declaró 18 años o más y aceptó el aviso vigente.
+  const faltan = aceptacionesPendientes({ roles: ['voluntario'], tipoRegistro: req.voluntario.tipo_registro,
+    avisoVersion: req.voluntario.aviso_version, mayorEdadEn: req.voluntario.mayor_edad_declarada_en });
+  if (!faltan.completas) return res.status(403).json({ code: 'ACEPTACION_PENDIENTE', message: 'Antes de postularte declara que tienes 18 años o más y acepta el aviso de privacidad desde Mi espacio.' });
   if (telefonoObligatorio() && !req.voluntario.telefono_verificado) return res.status(403).json({code:'TELEFONO_PENDIENTE',message:'Verifica tu teléfono antes de postularte.'});
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({code:'BASE_NO_DISPONIBLE',message:'Base de datos no disponible.'});

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
-import { readCookie, tokenHash } from '../lib/security.js';
+import { exigirSesion } from './sesion.js';
 import { sameOriginWrite, limitRequests } from '../lib/limits.js';
 import { validateNewJornada, validInstitutionId, demoHabilitado, puedeGestionarJornada } from '../lib/panelInstitucionalValidation.js';
 import { canManageApplications, validateApplicationDecision, canAcceptWithCapacity } from '../lib/institutionalApplications.js';
@@ -20,24 +20,8 @@ router.use((_req, res, next) => {
   if (!pool) return res.status(503).json({ message: 'Base de datos no configurada.' });
   next();
 });
-router.use(async (req, res, next) => {
-  const raw = readCookie(req.get('cookie') || '');
-  if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return res.status(401).json({ message: 'Inicia sesión para continuar.' });
-  try {
-    const found = await pool.query(`SELECT u.id FROM sesiones_usuario s
-      JOIN usuarios u ON u.id=s.usuario_id
-      JOIN usuario_rol ur ON ur.usuario_id=u.id
-      JOIN roles r ON r.id=ur.rol_id
-      WHERE s.token_hash=$1 AND s.revocado_en IS NULL AND s.expira_en>now()
-      AND u.estado='activo' AND u.correo_verificado_en IS NOT NULL AND r.codigo='representante'`, [tokenHash(raw)]);
-    if (!found.rowCount) return res.status(403).json({ message: 'Necesitas representación institucional autorizada.' });
-    req.representanteId = found.rows[0].id;
-    next();
-  } catch (error) {
-    console.error('Error de sesion institucional:', error.code || error.message);
-    res.status(500).json({ message: 'No se pudo validar la sesión.' });
-  }
-});
+// Sesión vigente de una cuenta con acceso (RN-14) y con el rol representante: 401 sin sesión, 403 sin permiso.
+router.use(exigirSesion({ rol: 'representante' }), (req, _res, next) => { req.representanteId = req.cuenta.id; next(); });
 router.use((req, res, next) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? sameOriginWrite(req, res, next) : next());
 
 async function authorizedInstitution(client, institutionId, userId) {
@@ -170,6 +154,7 @@ router.get('/instituciones/:id/jornadas/:jornadaId/postulaciones', async (req, r
     if (!puedeGestionarJornada(j.rows[0], op)) return res.status(403).json({ message: 'Las jornadas de demostración solo se gestionan con el modo demo activo.' });
     const result = await pool.query(`SELECT p.id, p.estado, p.creada_en AS "creadaEn", p.actualizada_en AS "actualizadaEn",
       u.nombre AS voluntario, CASE WHEN p.estado='aceptada' THEN u.correo END AS correo,
+      u.mayor_edad_declarada_en IS NOT NULL AS "mayorEdadDeclarada", p.edad_comprobada_en AS "edadComprobadaEn",
       pv.disponibilidad, pv.biografia, c.nombre AS comunidad, c.municipio,
       COALESCE((SELECT json_agg(h.nombre ORDER BY h.nombre) FROM voluntario_habilidad vh JOIN habilidades h ON h.id=vh.habilidad_id
         WHERE vh.usuario_id=u.id), '[]'::json) AS habilidades,
@@ -194,7 +179,7 @@ router.patch('/instituciones/:id/jornadas/:jornadaId/postulaciones/:postulacionI
   limitRequests({ prefix: 'decision-postulacion-institucional', max: 60, windowMs: 15 * 60_000 }), async (req, res) => {
   if (!ids(req.params.id, req.params.jornadaId, req.params.postulacionId)) return res.status(400).json({ message: 'Identificador inválido.' });
   const checked = validateApplicationDecision(req.body);
-  if (!checked.ok) return res.status(400).json({ message: checked.message });
+  if (!checked.ok) return res.status(checked.status || 400).json({ code: checked.code || 'DATOS_INVALIDOS', message: checked.message });
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({ message: 'Base de datos no disponible.' });
   let aviso = null;
@@ -221,9 +206,13 @@ router.patch('/instituciones/:id/jornadas/:jornadaId/postulaciones/:postulacionI
         await client.query('ROLLBACK'); return res.status(409).json({ message: 'Cupo agotado: no se puede aceptar esta solicitud.' });
       }
     }
-    const changed = await client.query(`UPDATE postulaciones SET estado=$1,actualizada_en=now()
+    // RN-19: al aceptar se guarda quién comprobó la edad y cuándo (la comprobación es a la vista, sin copias).
+    const aceptar = checked.estado === 'aceptada';
+    const changed = await client.query(`UPDATE postulaciones SET estado=$1,actualizada_en=now(),
+        edad_comprobada_por = CASE WHEN $4 THEN $5::bigint ELSE edad_comprobada_por END,
+        edad_comprobada_en = CASE WHEN $4 THEN now() ELSE edad_comprobada_en END
       WHERE id=$2 AND jornada_id=$3 AND estado='pendiente'
-      RETURNING id,estado,actualizada_en`, [checked.estado, req.params.postulacionId, req.params.jornadaId]);
+      RETURNING id,estado,actualizada_en`, [checked.estado, req.params.postulacionId, req.params.jornadaId, aceptar, req.representanteId]);
     if (!changed.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ message: 'La solicitud cambió de estado.' }); }
     await client.query('COMMIT');
     aviso = { to: application.rows[0].correo, nombre: application.rows[0].nombre, jornada: jornada.rows[0].titulo, estado: checked.estado, institucion: inst.nombre };
