@@ -10,7 +10,7 @@ export const ESTADO_CIRCULO = {
   borrador: ['Borrador', 'neutro'], publicado: ['Publicado', 'ok'], en_curso: ['En curso', 'ok'],
   concluido: ['Concluido', 'neutro'], cancelado: ['Cancelado', 'alerta'],
 };
-export const COMPROMISO = 'El compromiso es por etapa: al terminar una, decides si te postulas a la siguiente.';
+export const COMPROMISO = 'Te postulas a una sola etapa. Al terminarla, decides si sigues con la siguiente.';
 
 // Requisitos de asesor (prompt v2, tabla «Requisitos de asesor»). La institución los comprueba fuera del sistema.
 export const REQUISITOS = {

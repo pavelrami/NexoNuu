@@ -39,13 +39,17 @@ export default function Circulos() {
     <section className="page-hero">
       <Topo className="page-hero-topo" seed={5} centros={[[0.85, 0.2, 7]]} />
       <div className="container">
-        <span className="kicker" data-reveal>Conectar · Círculos de estudio</span>
         <h1 data-split>Círculos de estudio</h1>
-        <p className="page-intro" data-reveal>La jornada encuentra e invita; el círculo enseña. Cada círculo lo organiza una institución verificada y se divide en etapas con vacantes para personas asesoras.</p>
-        <p className="page-intro circulos-compromiso" data-reveal><Icon name="info" size={17} /> {COMPROMISO}</p>
+        <p className="page-intro" data-reveal>Un círculo es un grupo pequeño de personas adultas que aprende a leer y escribir con una persona asesora, unas 4 horas por semana.</p>
+        <ol className="circulos-pasos" data-reveal>
+          <li><strong>La jornada invita.</strong> Durante uno a tres días se visita la comunidad y se anota cuántas personas quieren aprender.</li>
+          <li><strong>El círculo enseña.</strong> Avanza por etapas; cada etapa es un módulo del INEA y dura hasta 4 meses (6 si es bilingüe).</li>
+          <li><strong>Tú decides si sigues.</strong> Te postulas a una sola etapa. Al terminarla, la institución te evalúa y tú eliges si continúas.</li>
+        </ol>
+        <p className="page-intro circulos-compromiso" data-reveal><Icon name="info" size={17} /> Quien aprende recibe su certificado del INEA o del IEEA, no de Nexo Ñuu.</p>
         {esVoluntario && <label className="casilla circulos-filtro" data-reveal>
           <input type="checkbox" checked={soloCompatibles} onChange={(e) => setSoloCompatibles(e.target.checked)} />
-          <span>Mostrar solo vacantes compatibles con las lenguas de mi perfil</span>
+          <span>Ver solo círculos en las lenguas que hablo</span>
         </label>}
       </div>
     </section>
@@ -72,11 +76,11 @@ export default function Circulos() {
             <p className="j-desc">{c.descripcion}</p>
             <p className="j-org"><Icon name="building" size={15} /> Organiza: {nombreInstitucion(c.institucion)}</p>
             <p className="circulo-vacantes"><Icon name="users" size={15} />
-              {libres ? `${libres} ${libres === 1 ? 'vacante libre' : 'vacantes libres'} en ${c.etapas.filter((e) => e.abierta && e.libres > 0).length} etapa(s)` : 'Sin vacantes libres por ahora'}
-              {c.estado === 'en_curso' && ' · el círculo ya está en curso'}
+              {libres ? `Busca ${libres} ${libres === 1 ? 'persona asesora' : 'personas asesoras'}` : 'Por ahora no busca asesores'}
+              {c.estado === 'en_curso' && ' · ya empezó'}
             </p>
-            {compatible === false && <p className="p-nota">Tu perfil no declara la lengua y la variante de este grupo.</p>}
-            <div className="j-actions"><Link className="btn btn-primary btn-sm" to={`/circulos/${c.id}`}>Ver etapas y requisitos <Icon name="arrow" size={16} /></Link></div>
+            {compatible === false && <p className="p-nota">Este grupo pide una lengua que tu perfil no tiene.</p>}
+            <div className="j-actions"><Link className="btn btn-primary btn-sm" to={`/circulos/${c.id}`}>Ver círculo <Icon name="arrow" size={16} /></Link></div>
           </div>
         </article></div>;
       })}</div>}

@@ -2,6 +2,10 @@
 .circulos-compromiso{display:flex;align-items:flex-start;gap:8px}
 .circulos-compromiso svg{flex:none;margin-top:3px;color:var(--verde-700)}
 .circulos-filtro{margin-top:16px!important}
+/* Tres pasos: jornada → círculo → evaluación */
+.circulos-pasos{counter-reset:paso;list-style:none;margin:18px 0 6px;padding:0;display:grid;gap:10px;max-width:760px}
+.circulos-pasos li{counter-increment:paso;position:relative;padding-left:40px;line-height:1.5}
+.circulos-pasos li::before{content:counter(paso);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.85rem;background:var(--verde-700);color:#fff}
 .circulo-card .j-card-body{padding-top:22px}
 .circulo-vacantes{display:flex;align-items:center;gap:6px;font-size:.84rem;font-weight:700;color:var(--verde-800);margin:0 0 12px}
 

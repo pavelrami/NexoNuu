@@ -97,7 +97,7 @@ export default function CirculosPanel({ institucionId, catalogo, onError, onSucc
 
   return <>
     <div className="p-barra">
-      <p className="p-ayuda circulos-compromiso"><Icon name="info" size={15} /> {COMPROMISO} Para iniciar hace falta una persona asesora activa en la etapa 1.</p>
+      <p className="p-ayuda circulos-compromiso"><Icon name="info" size={15} /> Cada etapa es un módulo del INEA. Para iniciar el círculo necesitas al menos una persona asesora en la etapa 1. Al cerrar cada etapa, evalúas a quien asesoró.</p>
       <button type="button" className="btn btn-primary" onClick={() => setModo({ tipo: 'nuevo' })}><Icon name="plus" size={17} /> Nuevo círculo</button>
     </div>
     {datos.cargando ? <p className="p-cargando" role="status">Consultando círculos…</p>
@@ -117,14 +117,18 @@ export default function CirculosPanel({ institucionId, catalogo, onError, onSucc
           {c.motivoCancelacion && <p className="p-nota">Cancelado: {c.motivoCancelacion}</p>}
           {c.etapas.length === 0 ? <p className="p-nota">Sin etapas: agrégalas antes de publicar.</p>
             : <div className="p-tabla-marco"><table className="p-tabla">
-              <thead><tr><th scope="col">Etapa</th><th scope="col">Vacantes</th><th scope="col">Por revisar</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
-              <tbody>{c.etapas.map((e) => <tr key={e.id}>
-                <td className="p-celda-t"><strong>{e.orden}. {e.modulo}</strong><small>{dia(e.inicio)} – {dia(e.fin)}{e.cerradaEn ? ` · cerrada: ${e.personasActivas} activas, ${e.personasConcluyeron} concluyeron` : ''}</small></td>
-                <td data-label="Vacantes" className="p-num">{e.ocupadas}/{e.vacantes}<small>{plural(Number(e.activos), 'activa', 'activas')}</small></td>
-                <td data-label="Por revisar" className="p-num">{e.pendientes}</td>
+              <thead><tr><th scope="col">Etapa</th><th scope="col">Personas asesoras</th><th scope="col">Solicitudes nuevas</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
+              <tbody>{c.etapas.map((e) => {
+                const faltan = Math.max(Number(e.vacantes) - Number(e.ocupadas), 0);
+                return <tr key={e.id}>
+                <td className="p-celda-t"><strong>Etapa {e.orden}: {e.modulo}</strong><small>{dia(e.inicio)} – {dia(e.fin)}</small>
+                  {e.cerradaEn && <small>Terminada: {plural(Number(e.personasConcluyeron), 'persona terminó', 'personas terminaron')} el módulo y {Number(e.personasActivas)} siguen aprendiendo.</small>}</td>
+                <td data-label="Personas asesoras" className="p-num">{e.ocupadas} de {e.vacantes}<small>{e.cerradaEn ? 'Etapa cerrada' : faltan ? `Faltan ${faltan}` : 'Completo'}</small></td>
+                <td data-label="Solicitudes nuevas" className="p-num">{Number(e.pendientes) || '—'}</td>
                 <td className="p-celda-accion">{c.estado !== 'borrador' && <button type="button" className="btn btn-outline btn-sm" aria-expanded={abierta === e.id}
-                  onClick={() => setAbierta(abierta === e.id ? null : e.id)}>{abierta === e.id ? 'Ocultar' : 'Solicitudes'}<span className="sr-only"> de la etapa {e.orden}</span></button>}</td>
-              </tr>)}</tbody>
+                  onClick={() => setAbierta(abierta === e.id ? null : e.id)}>{abierta === e.id ? 'Ocultar' : 'Ver solicitudes'}<span className="sr-only"> de la etapa {e.orden}</span></button>}</td>
+              </tr>;
+              })}</tbody>
             </table></div>}
           {c.etapas.filter((e) => e.id === abierta).map((e) => <SolicitudesEtapa key={e.id} etapa={e} circulo={c} institucionId={institucionId}
             busy={busy} accion={accion} />)}
