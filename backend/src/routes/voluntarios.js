@@ -19,10 +19,10 @@ router.use((req, res, next) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.m
 router.get('/catalogos', async (_req, res) => {
   try {
     const [comunidades, habilidades, lenguas, variantes] = await Promise.all([
-      pool.query('SELECT id, nombre, municipio, region FROM comunidades ORDER BY nombre, municipio LIMIT 300'),
+      pool.query('SELECT id, nombre, municipio, region FROM comunidades ORDER BY nombre, municipio LIMIT 3000'),
       pool.query('SELECT id, nombre FROM habilidades ORDER BY nombre LIMIT 100'),
       pool.query('SELECT id, nombre FROM lenguas ORDER BY nombre LIMIT 100'),
-      pool.query('SELECT id, lengua_id, nombre FROM variantes ORDER BY nombre LIMIT 300')
+      pool.query('SELECT id, lengua_id, nombre FROM variantes ORDER BY nombre LIMIT 2000') // el INALI cataloga más de 300 variantes
     ]);
     return res.json({
       comunidades: comunidades.rows,

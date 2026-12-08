@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getRepresentativeInstitutions, getRepresentativeCommunities, getRepresentativeJornadas, createRepresentativeJornada, publishRepresentativeDemo, getRepresentativeApplications, decideRepresentativeApplication } from '../api.js';
+import { getRepresentativeInstitutions, getRepresentativeMunicipios, getRepresentativeLenguas, getRepresentativeJornadas, createRepresentativeJornada, publishRepresentativeDemo, getRepresentativeApplications, decideRepresentativeApplication } from '../api.js';
+import { SelectorMunicipio, EditorLenguas, AVISO_DURACION, lenguasParaApi } from '../components/panel/CamposJornada.jsx';
 import '../panel-institucional.css';
 import JornadaGestion from '../components/JornadaGestion.jsx';
 import SeguimientoJornada from '../components/SeguimientoJornada.jsx';
@@ -16,7 +17,7 @@ import { scrollToTop, scrollToElement } from '../motion/motion.js';
 import { REGIONES } from '../data/fuentes.js';
 import { navInstitucion } from '../components/panel/navegacion.js';
 
-const empty = { titulo: '', descripcion: '', comunidadId: '', inicio: '', fin: '', cupo: 15, esDemo: false };
+const empty = { titulo: '', descripcion: '', municipioId: '', comunidadId: '', inicio: '', fin: '', cupo: 15, esDemo: false, lenguas: [] };
 const timeToIso = (local) => new Date(local).toISOString();
 const DISPONIBILIDAD = { entre_semana: 'Entre semana', fin_semana: 'Fines de semana', variable: 'Variable' };
 const VISTAS = { general: 'Panel general', jornadas: 'Jornadas', postulaciones: 'Postulaciones', nueva: 'Nueva jornada', seguimiento: 'Seguimiento' };
@@ -38,7 +39,8 @@ export default function PanelInstitucional() {
 
   const [instituciones, setInstituciones] = useState([]);
   const [modoDemo, setModoDemo] = useState(false);
-  const [comunidades, setComunidades] = useState([]);
+  // Catálogo de la versión 2: municipios prioritarios (con sus comunidades), lenguas y variantes.
+  const [catalogo, setCatalogo] = useState({ municipios: [], fuente: null, lenguas: [], variantes: [] });
   const [selected, setSelected] = useState('');
   const [jornadas, setJornadas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,12 +62,12 @@ export default function PanelInstitucional() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getRepresentativeInstitutions(), getRepresentativeCommunities()])
-      .then(([inst, catalog]) => {
+    Promise.all([getRepresentativeInstitutions(), getRepresentativeMunicipios(), getRepresentativeLenguas()])
+      .then(([inst, mun, len]) => {
         if (!active) return;
         setInstituciones(inst.instituciones || []);
         setModoDemo(Boolean(inst.modoDemo));
-        setComunidades(catalog.comunidades || []);
+        setCatalogo({ municipios: mun.municipios || [], fuente: mun.fuente || null, lenguas: len.lenguas || [], variantes: len.variantes || [] });
         setSelected(inst.instituciones?.[0]?.id ? String(inst.instituciones[0].id) : '');
       })
       .catch((e) => active && setError(e.message))
@@ -147,7 +149,8 @@ export default function PanelInstitucional() {
     e.preventDefault(); if (busy || !selected) return;
     setBusy(true); setSuccess(''); setError('');
     try {
-      const r = await createRepresentativeJornada(selected, { ...form, cupo: Number(form.cupo), inicio: timeToIso(form.inicio), fin: timeToIso(form.fin), esDemo: modoDemo && form.esDemo });
+      const { municipioId: _m, ...datos } = form;
+      const r = await createRepresentativeJornada(selected, { ...datos, cupo: Number(form.cupo), inicio: timeToIso(form.inicio), fin: timeToIso(form.fin), esDemo: modoDemo && form.esDemo, lenguas: lenguasParaApi(form.lenguas) });
       setForm(empty); await refresh(selected);
       conservarMsg.current = true; ir('jornadas'); setSuccess(r.message);
     } catch (err) { setError(err.message); }
@@ -309,7 +312,11 @@ export default function PanelInstitucional() {
           <p className="p-jornada-meta">
             <span><Icon name="pin" size={15} />{j.comunidad}, {j.municipio}{j.region ? ` · ${j.region}` : ''}</span>
             <span><Icon name="calendar" size={15} />{fechaHora(j.inicio)}</span>
+            {j.tasa_municipio != null && <span title="Tasa de analfabetismo del municipio (INEGI, Censo 2020)"><Icon name="info" size={15} />Municipio: {Number(j.tasa_municipio).toLocaleString('es-MX')} %</span>}
+            {j.lenguas?.length > 0 && <span><Icon name="language" size={15} />{j.lenguas.map((l) => l.lengua).join(', ')}</span>}
+            {j.personas_interesadas != null && <span><Icon name="users" size={15} />{plural(Number(j.personas_interesadas), 'persona interesada', 'personas interesadas')}</span>}
           </p>
+          {!j.reglas_v2 && ['publicada', 'cerrada'].includes(j.estado) && <p className="p-nota">Jornada creada con las reglas anteriores: se conserva, y puedes cerrarla o finalizarla como siempre.</p>}
           <div className="p-jornada-stats">
             <div className={Number(j.pendientes) ? 'is-alerta' : ''}><strong>{j.pendientes}</strong><small>Pendientes</small></div>
             <div><strong>{j.aceptadas}/{j.cupo}</strong><small>Aceptadas / cupo</small></div>
@@ -322,7 +329,7 @@ export default function PanelInstitucional() {
             {j.estado === 'publicada' && <Link className="btn btn-outline btn-sm" to={`/jornadas/${j.id}`}>Ver ficha pública</Link>}
           </div>
           {!j.gestionable && <p className="p-nota">Esta jornada no se puede modificar desde aquí.</p>}
-          <JornadaGestion key={`lifecycle-${j.id}-${String(j.id) === jFoco}`} jornada={j} institucionId={selected} comunidades={comunidades}
+          <JornadaGestion key={`lifecycle-${j.id}-${String(j.id) === jFoco}`} jornada={j} institucionId={selected} catalogo={catalogo}
             abiertoInicial={String(j.id) === jFoco} onUpdated={() => refresh(selected)} onError={setError} onSuccess={setSuccess} />
         </article>)}</div>}
     </>;
@@ -379,27 +386,26 @@ export default function PanelInstitucional() {
   function VistaNueva() {
     return <>
       <PanelCabeza kicker="Coordinar · Nueva jornada" titulo="Crear una jornada">
-        Se guarda como borrador. Revísala y publícala cuando esté lista: entonces aparecerá en Jornadas y recibirá postulaciones.
+        {AVISO_DURACION} Se guarda como borrador. Revísala y publícala cuando esté lista: entonces aparecerá en Jornadas y recibirá postulaciones.
       </PanelCabeza>
       {mensajes}
       <div className="p-grid">
         <Tarjeta titulo="Datos de la jornada" icono="calendar">
           <form onSubmit={save} className="p-form">
             <label htmlFor="j-titulo">Título *</label>
-            <input id="j-titulo" required minLength={8} maxLength={220} value={form.titulo} onChange={(e) => update('titulo', e.target.value)} placeholder="Círculo de lectura en …" />
+            <input id="j-titulo" required minLength={8} maxLength={220} value={form.titulo} onChange={(e) => update('titulo', e.target.value)} placeholder="Jornada de difusión e invitación en …" />
             <label htmlFor="j-descripcion">Descripción *</label>
-            <textarea id="j-descripcion" required minLength={30} maxLength={2000} rows={5} value={form.descripcion} onChange={(e) => update('descripcion', e.target.value)} placeholder="Qué se hará, a quién va dirigida y qué apoyo se busca…" />
-            <label htmlFor="j-comunidad">Comunidad *</label>
-            <select id="j-comunidad" value={form.comunidadId} required onChange={(e) => update('comunidadId', e.target.value)}>
-              <option value="">Selecciona una comunidad</option>
-              {comunidades.map((c) => <option value={c.id} key={c.id}>{c.nombre} · {c.municipio} ({c.region || 'Sin región'})</option>)}
-            </select>
+            <textarea id="j-descripcion" required minLength={30} maxLength={2000} rows={5} value={form.descripcion} onChange={(e) => update('descripcion', e.target.value)} placeholder="Cómo se difundirá, a quién se invitará y qué apoyo se busca…" />
+            <SelectorMunicipio idBase="j" catalogo={catalogo} municipioId={form.municipioId} comunidadId={form.comunidadId}
+              onMunicipio={(v) => update('municipioId', v)} onComunidad={(v) => update('comunidadId', v)} />
+            <p className="p-ayuda">{AVISO_DURACION} Máximo 3 días naturales, contados en hora de Oaxaca.</p>
             <div className="p-form-dos">
               <div><label htmlFor="j-inicio">Inicio *</label><input id="j-inicio" type="datetime-local" required value={form.inicio} onChange={(e) => update('inicio', e.target.value)} /></div>
               <div><label htmlFor="j-fin">Fin *</label><input id="j-fin" type="datetime-local" required value={form.fin} onChange={(e) => update('fin', e.target.value)} /></div>
             </div>
             <label htmlFor="j-cupo">Cupo de personas voluntarias *</label>
             <input id="j-cupo" type="number" min={1} max={500} required value={form.cupo} onChange={(e) => update('cupo', e.target.value)} />
+            <EditorLenguas idBase="j" catalogo={catalogo} valor={form.lenguas} onCambio={(v) => update('lenguas', v)} />
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar borrador'}</button>
           </form>
         </Tarjeta>

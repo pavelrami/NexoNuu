@@ -19,7 +19,10 @@
     "db:migrate:plataforma": "node src/scripts/migratePlataforma.js",
     "db:seed:demo": "node src/scripts/seedDemo.js",
     "db:migrate:acceso": "node src/scripts/migrar.js 010_acceso_y_privacidad.sql",
-    "db:probar-migraciones": "node src/scripts/probarMigraciones.js"
+    "db:probar-migraciones": "node src/scripts/probarMigraciones.js",
+    "db:migrate:municipios": "node src/scripts/migrar.js 011_municipios_prioritarios.sql",
+    "db:import:municipios": "node src/scripts/importarMunicipios.js",
+    "db:import:variantes": "node src/scripts/importarVariantes.js"
   },
   "dependencies": {
     "dotenv": "^17.2.0",

@@ -453,3 +453,14 @@
 .p-aceptaciones .btn{justify-self:start}
 .p-lista--sub{margin:8px 0}
 .panel-inst-app-list .casilla span{color:var(--tinta);font-size:.85rem}
+
+/* ===== Versión 2 · Incremento F: municipio prioritario y lenguas de la jornada ===== */
+.p-ayuda{display:block;font-size:.78rem;line-height:1.5;color:var(--tinta-3);margin:2px 0 6px}
+.p-municipio-dato{margin:4px 0 8px;padding:10px 12px;border-radius:10px;background:var(--menta-50);border:1px solid var(--menta-200);font-size:.85rem;line-height:1.55}
+.p-municipio-dato .p-chip{margin-left:4px}
+.p-municipio-dato small{display:block;color:var(--tinta-3);margin-top:2px}
+.p-lenguas{border:1.5px solid var(--linea-2);border-radius:12px;padding:10px 12px 12px;margin:10px 0;display:grid;gap:8px}
+.p-lenguas legend{font-size:.88rem;font-weight:700;padding:0 6px}
+.p-lengua-fila{display:grid;grid-template-columns:1.2fr 1.4fr 1fr auto;gap:6px;align-items:center}
+.p-lenguas>.btn{justify-self:start}
+@media (max-width:640px){.p-lengua-fila{grid-template-columns:1fr 1fr}.p-lengua-fila .btn{grid-column:1/-1;justify-self:start}}

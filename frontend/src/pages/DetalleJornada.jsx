@@ -83,6 +83,8 @@ export default function DetalleJornada() {
               <dt><Icon name="calendar" size={15} /> Inicio</dt><dd>{fecha.format(new Date(j.inicio))}</dd>
               <dt><Icon name="clock" size={15} /> Finalización</dt><dd>{fecha.format(new Date(j.fin))}</dd>
               <dt><Icon name="pin" size={15} /> Comunidad</dt><dd>{j.comunidad}, {j.municipio}, {j.region || 'Oaxaca'}</dd>
+              {j.tasa_municipio != null && <><dt><Icon name="info" size={15} /> Por qué aquí</dt>
+                <dd>En el municipio de {j.municipio}, {Number(j.tasa_municipio).toLocaleString('es-MX', { maximumFractionDigits: 2 })} % de las personas de 15 años y más no sabía leer ni escribir. Es un dato del municipio, no de cada persona. <small>Fuente: {j.tasa_fuente || 'INEGI, Censo de Población y Vivienda'}, {j.tasa_anio || 2020}.</small></dd></>}
               <dt><Icon name="building" size={15} /> Institución</dt><dd>{nombreInstitucion(j.institucion)}</dd>
               <dt><Icon name="users" size={15} /> Cupo registrado</dt><dd>{j.cupo}</dd>
             </dl>

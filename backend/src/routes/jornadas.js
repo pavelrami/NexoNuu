@@ -68,6 +68,8 @@ router.get('/:id', async (req, res) => {
              c.nombre AS comunidad, c.municipio, c.region,
              i.nombre AS institucion, i.descripcion AS institucion_descripcion,
              i.sitio_web AS institucion_sitio,
+             -- DEC-03: dato del municipio (no de sus habitantes), con su fuente y año.
+             mt.tasa AS tasa_municipio, f.nombre AS tasa_fuente, f.anio AS tasa_anio,
              COALESCE((SELECT json_agg(json_build_object('nombre', l.nombre,
                        'variante', v.nombre, 'prioridad', jl.prioridad) ORDER BY l.nombre)
                FROM jornada_lengua jl JOIN lenguas l ON l.id = jl.lengua_id
@@ -76,6 +78,8 @@ router.get('/:id', async (req, res) => {
       FROM jornadas j
       JOIN instituciones i ON i.id = j.institucion_id
       JOIN comunidades c ON c.id = j.comunidad_id
+      LEFT JOIN fuentes_indicador f ON f.vigente
+      LEFT JOIN municipio_tasa mt ON mt.municipio_id = c.municipio_id AND mt.fuente_id = f.id
       WHERE j.id = $1 AND j.estado = 'publicada'
         AND j.inicio >= CURRENT_TIMESTAMP
         AND i.estado_verificacion = 'verificada'

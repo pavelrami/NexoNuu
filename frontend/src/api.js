@@ -141,6 +141,8 @@ async function representativeRequest(path,{method='GET',payload}={}){
 }
 export const getRepresentativeInstitutions=()=>representativeRequest('instituciones');
 export const getRepresentativeCommunities=()=>representativeRequest('comunidades');
+export const getRepresentativeMunicipios=()=>representativeRequest('municipios');
+export const getRepresentativeLenguas=()=>representativeRequest('lenguas');
 export const getRepresentativeJornadas=id=>representativeRequest(`instituciones/${encodeURIComponent(id)}/jornadas`);
 export const createRepresentativeJornada=(id,payload)=>representativeRequest(`instituciones/${encodeURIComponent(id)}/jornadas`,{method:'POST',payload});
 export const publishRepresentativeDemo=(id,jornadaId)=>representativeRequest(`instituciones/${encodeURIComponent(id)}/jornadas/${encodeURIComponent(jornadaId)}/publicar`,{method:'PATCH'});
@@ -153,8 +155,8 @@ export const decideRepresentativeApplication=(id,jornadaId,postulacionId,estado,
 // Incremento 5.5: ciclo de vida DEMO con validacion de permisos y auditoria.
 export const editRepresentativeDraft = (institutionId, jornadaId, payload) =>
   representativeRequest(`instituciones/${encodeURIComponent(institutionId)}/jornadas/${encodeURIComponent(jornadaId)}/editar`, { method: 'PATCH', payload });
-export const transitionRepresentativeDemo = (institutionId, jornadaId, accion, motivo) =>
-  representativeRequest(`instituciones/${encodeURIComponent(institutionId)}/jornadas/${encodeURIComponent(jornadaId)}/transicion`, { method: 'PATCH', payload: { accion, motivo } });
+export const transitionRepresentativeDemo = (institutionId, jornadaId, accion, motivo, extra = {}) =>
+  representativeRequest(`instituciones/${encodeURIComponent(institutionId)}/jornadas/${encodeURIComponent(jornadaId)}/transicion`, { method: 'PATCH', payload: { accion, motivo, ...extra } });
 export const getRepresentativeJornadaHistory = (institutionId, jornadaId) =>
   representativeRequest(`instituciones/${encodeURIComponent(institutionId)}/jornadas/${encodeURIComponent(jornadaId)}/historial`);
 

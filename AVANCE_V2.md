@@ -8,9 +8,9 @@ Solo Carlos mueve una tarjeta a «Terminada».
 | DEC-01 Acceso institucional | E | En revisión | 2026-12-08 | Rama `feat/v2-e-acceso` |
 | DEC-02 Mayoría de edad y aviso de privacidad | E | En revisión | 2026-12-08 | Rama `feat/v2-e-acceso` |
 | DEC-10 Contraseña de 15 caracteres | E | En revisión | 2026-12-08 | Rama `feat/v2-e-acceso` |
-| DEC-03 Municipios prioritarios | F | Lista para desarrollar | 2026-12-08 | |
-| DEC-04 Lenguas y variantes | F | Lista para desarrollar | 2026-12-08 | |
-| DEC-05 Duración de la jornada | F | Pendiente | 2026-12-08 | |
+| DEC-03 Municipios prioritarios | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios` |
+| DEC-04 Lenguas y variantes | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios`. Variantes del INALI sin cargar `[completar]` |
+| DEC-05 Duración de la jornada | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios` |
 | DEC-06 Círculos de estudio | G | Pendiente | 2026-12-08 | |
 | DEC-07 Asesores | G | Pendiente | 2026-12-08 | |
 | DEC-08 Capacitación y revisión de contenido | H | Pendiente | 2026-12-08 | |
@@ -45,3 +45,15 @@ Rama `feat/v2-e-acceso`. Sin push ni merge.
 - Build del frontend: correcto.
 - Revisado en el navegador (API contra `nexo_nuu_v1copia_test`): registro de institución, aviso de privacidad, ingreso de una institución en revisión (403 sin sesión), bandeja de la administración con CLUNI y correo confirmado, aprobación, y casilla de comprobación de edad en postulaciones (escritorio y 375 px).
 - Pendiente para publicar: los datos `[completar]` del aviso de privacidad y el cotejo `[verificar]` con los artículos 14 y 15 de la LFPDPPP.
+
+## Incremento F: municipios prioritarios, lenguas y duración (2026-12-08)
+
+Rama `feat/v2-f-municipios` (sale de `feat/v2-e-acceso`). Sin push ni merge.
+
+- **Aviso sobre el límite del tablero:** «En revisión» admite 2 tarjetas y ahora hay 6 (E y F), porque Carlos pidió todos los incrementos seguidos. Solo Carlos puede pasarlas a «Terminada».
+- Pruebas del backend con `TEST_DATABASE_URL` (`nexo_nuu_test`): **121 pasan, 0 fallan** (99 unitarias y 22 de integración).
+- Migración 011 aplicada dos veces seguidas sin error en `nexo_nuu_test` y en `nexo_nuu_v1copia_test`. La base local `nexo_nuu` **no se migró**.
+- Semilla probada en `nexo_nuu_v1copia_test`: 8 jornadas nuevas (1 a 3 días, todas en municipios prioritarios); repetirla no duplica. `--retirar-demo-v1` canceló las 9 jornadas demo de la versión 1 y repetirlo canceló 0.
+- Build del frontend: correcto. Revisado en el navegador el formulario nuevo (municipio → comunidad, tasa, prioridad y fuente; lenguas).
+- **Bloqueo para G:** `variantes` sigue vacía. El catálogo del INALI (inali.gob.mx/clin-inali) respondió 404 el 2026-12-08; `backend/datos/variantes_inali.csv` quedó como plantilla vacía.
+- **Pendiente:** cargar los 570 municipios con `db:import:municipios` cuando Carlos tenga el archivo oficial (`backend/datos/LEEME_DATOS.md`).

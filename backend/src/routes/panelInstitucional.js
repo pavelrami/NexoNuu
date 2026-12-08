@@ -7,6 +7,8 @@ import { canManageApplications, validateApplicationDecision, canAcceptWithCapaci
 import { canPublish, draftCanEdit, validateDraftEdit, validateLifecycleAction, evaluateLifecycle } from '../lib/jornadaLifecycle.js';
 import { seguimientoHabilitado, validateSeguimiento, confirmadosValidos } from '../lib/jornadaSeguimiento.js';
 import { sendApplicationDecisionEmail } from '../services/email.js';
+import { prioridad, revisarMunicipio } from '../lib/municipioPrioritario.js';
+import { revisarDuracion, validarPersonasInteresadas } from '../lib/reglasJornada.js';
 
 // Panel de representantes institucionales (Incremento 8: operacion real).
 // Toda accion exige: sesion activa, correo verificado, rol representante, vinculo 'activo'
@@ -34,6 +36,35 @@ async function authorizedInstitution(client, institutionId, userId) {
 
 const ids = (...values) => values.every(validInstitutionId);
 
+// RN-13: tasa del municipio de la comunidad según la fuente vigente (Censo 2020).
+async function municipioDeComunidad(client, comunidadId) {
+  const r = await client.query(`SELECT c.id, c.municipio_id, mt.tasa, f.tasa_estatal
+    FROM comunidades c
+    LEFT JOIN fuentes_indicador f ON f.vigente
+    LEFT JOIN municipio_tasa mt ON mt.municipio_id=c.municipio_id AND mt.fuente_id=f.id
+    WHERE c.id=$1`, [comunidadId]);
+  return r.rows[0] || null;
+}
+
+// Guarda de 0 a 6 lenguas de la jornada. Comprueba que la lengua exista y que la variante sea de esa lengua.
+// Devuelve null si todo está bien, o el mensaje de error.
+async function guardarLenguas(client, jornadaId, lenguas) {
+  for (const l of lenguas) {
+    const ok = l.varianteId
+      ? await client.query('SELECT 1 FROM variantes WHERE id=$1 AND lengua_id=$2', [l.varianteId, l.lenguaId])
+      : await client.query('SELECT 1 FROM lenguas WHERE id=$1', [l.lenguaId]);
+    if (!ok.rowCount) return 'La lengua o la variante indicada no existe en el catálogo.';
+  }
+  await client.query('DELETE FROM jornada_lengua WHERE jornada_id=$1', [jornadaId]);
+  for (const l of lenguas) {
+    await client.query('INSERT INTO jornada_lengua (jornada_id, lengua_id, variante_id, prioridad) VALUES ($1,$2,$3,$4)',
+      [jornadaId, l.lenguaId, l.varianteId, l.prioridad]);
+  }
+  return null;
+}
+
+const falla = (res, r) => res.status(r.status || 400).json({ code: r.code || 'DATOS_INVALIDOS', message: r.message });
+
 router.get('/instituciones', async (req, res) => {
   try {
     const found = await pool.query(`SELECT i.id, i.nombre, i.tipo, i.estado_verificacion,
@@ -60,13 +91,57 @@ router.get('/comunidades', async (_req, res) => {
   }
 });
 
+// RF-22: solo municipios prioritarios, de mayor a menor tasa, con región, prioridad, fuente, año y comunidades.
+router.get('/municipios', async (_req, res) => {
+  try {
+    const result = await pool.query(`SELECT m.id, m.nombre, m.region, m.clave_inegi, mt.tasa, f.tasa_estatal,
+        f.nombre AS fuente, f.anio, f.url,
+        COALESCE((SELECT json_agg(json_build_object('id', c.id, 'nombre', c.nombre) ORDER BY c.nombre)
+          FROM comunidades c WHERE c.municipio_id=m.id), '[]'::json) AS comunidades
+      FROM fuentes_indicador f
+      JOIN municipio_tasa mt ON mt.fuente_id=f.id
+      JOIN municipios m ON m.id=mt.municipio_id
+      WHERE f.vigente AND mt.tasa > f.tasa_estatal
+      ORDER BY mt.tasa DESC, m.nombre`);
+    const fuente = (await pool.query('SELECT nombre, anio, url, tasa_estatal FROM fuentes_indicador WHERE vigente')).rows[0] || null;
+    res.json({
+      fuente: fuente && { nombre: fuente.nombre, anio: fuente.anio, url: fuente.url, tasaEstatal: Number(fuente.tasa_estatal) },
+      municipios: result.rows.map((m) => ({ id: m.id, nombre: m.nombre, region: m.region, claveInegi: m.clave_inegi,
+        tasa: Number(m.tasa), prioridad: prioridad(m.tasa, m.tasa_estatal), fuente: m.fuente, anio: m.anio, comunidades: m.comunidades })),
+    });
+  } catch (error) {
+    console.error('Error municipios prioritarios:', error.code || error.message);
+    res.status(500).json({ message: 'No fue posible cargar los municipios.' });
+  }
+});
+
+// Catálogo de lenguas y variantes para el formulario de jornada (DEC-04).
+router.get('/lenguas', async (_req, res) => {
+  try {
+    const [lenguas, variantes] = await Promise.all([
+      pool.query('SELECT id, nombre FROM lenguas ORDER BY nombre LIMIT 200'),
+      pool.query('SELECT id, lengua_id, nombre FROM variantes ORDER BY nombre LIMIT 2000'),
+    ]);
+    res.json({ lenguas: lenguas.rows, variantes: variantes.rows });
+  } catch (error) {
+    console.error('Error catalogo lenguas:', error.code || error.message);
+    res.status(500).json({ message: 'No fue posible cargar las lenguas.' });
+  }
+});
+
 router.get('/instituciones/:id/jornadas', async (req, res) => {
   if (!ids(req.params.id)) return res.status(400).json({ message: 'Institución inválida.' });
   try {
     const inst = await authorizedInstitution(pool, req.params.id, req.representanteId);
     if (!inst) return res.status(403).json({ message: 'No puedes consultar jornadas de esta institución.' });
     const found = await pool.query(`SELECT j.id,j.titulo,j.descripcion,j.comunidad_id,j.inicio,j.fin,j.cupo,j.estado,j.es_demo,
-      j.postulaciones_habilitadas,c.nombre AS comunidad,c.municipio,c.region,
+      j.postulaciones_habilitadas,j.reglas_v2,j.personas_interesadas,c.nombre AS comunidad,c.municipio,c.region,c.municipio_id,
+      (SELECT mt.tasa FROM municipio_tasa mt JOIN fuentes_indicador f ON f.id=mt.fuente_id AND f.vigente
+        WHERE mt.municipio_id=c.municipio_id) AS tasa_municipio,
+      COALESCE((SELECT json_agg(json_build_object('lenguaId', jl.lengua_id::text, 'varianteId', jl.variante_id::text,
+          'prioridad', jl.prioridad, 'lengua', l.nombre, 'variante', v.nombre) ORDER BY l.nombre)
+        FROM jornada_lengua jl JOIN lenguas l ON l.id=jl.lengua_id LEFT JOIN variantes v ON v.id=jl.variante_id
+        WHERE jl.jornada_id=j.id), '[]'::json) AS lenguas,
       (SELECT COUNT(*)::int FROM postulaciones p WHERE p.jornada_id=j.id AND p.estado='pendiente') AS pendientes,
       (SELECT COUNT(*)::int FROM postulaciones p WHERE p.jornada_id=j.id AND p.estado='aceptada') AS aceptadas,
       (SELECT COUNT(*)::int FROM postulaciones p WHERE p.jornada_id=j.id) AS total_postulaciones
@@ -86,8 +161,8 @@ router.get('/instituciones/:id/jornadas', async (req, res) => {
 router.post('/instituciones/:id/jornadas', limitRequests({ prefix: 'nueva-jornada-institucional', max: 20, windowMs: 3600000 }), async (req, res) => {
   if (!ids(req.params.id)) return res.status(400).json({ message: 'Institución inválida.' });
   const checked = validateNewJornada(req.body);
-  if (!checked.ok) return res.status(400).json({ message: checked.message });
-  const { titulo, descripcion, comunidadId, cupo, inicio, fin, esDemo } = checked.value;
+  if (!checked.ok) return falla(res, checked);
+  const { titulo, descripcion, comunidadId, cupo, inicio, fin, esDemo, lenguas } = checked.value;
   if (esDemo && !demoHabilitado()) return res.status(400).json({ message: 'El modo de demostración no está activo en este servidor.' });
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({ message: 'Base de datos no disponible.' });
@@ -95,12 +170,17 @@ router.post('/instituciones/:id/jornadas', limitRequests({ prefix: 'nueva-jornad
     await client.query('BEGIN');
     const inst = await authorizedInstitution(client, req.params.id, req.representanteId);
     if (!inst) { await client.query('ROLLBACK'); return res.status(403).json({ message: 'No puedes crear jornadas para esta institución.' }); }
-    const community = await client.query('SELECT id FROM comunidades WHERE id=$1', [comunidadId]);
-    if (!community.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'La comunidad indicada no existe.' }); }
+    const community = await municipioDeComunidad(client, comunidadId);
+    if (!community) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'La comunidad indicada no existe.' }); }
+    const municipio = revisarMunicipio(community); // RN-13
+    if (!municipio.ok) { await client.query('ROLLBACK'); return falla(res, municipio); }
+    // reglas_v2=TRUE: la base también exige los 3 días (CHECK jornadas_duracion_v2).
     const created = await client.query(`INSERT INTO jornadas
-      (institucion_id,comunidad_id,creado_por,titulo,descripcion,inicio,fin,cupo,estado,es_demo,postulaciones_habilitadas)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,'borrador',$9,FALSE)
+      (institucion_id,comunidad_id,creado_por,titulo,descripcion,inicio,fin,cupo,estado,es_demo,postulaciones_habilitadas,reglas_v2)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,'borrador',$9,FALSE,TRUE)
       RETURNING id,titulo,estado,es_demo`, [req.params.id, comunidadId, req.representanteId, titulo, descripcion, inicio, fin, cupo, esDemo]);
+    const errorLengua = await guardarLenguas(client, created.rows[0].id, lenguas);
+    if (errorLengua) { await client.query('ROLLBACK'); return res.status(400).json({ code: 'DATOS_INVALIDOS', message: errorLengua }); }
     await client.query(`INSERT INTO jornadas_historial (jornada_id,actor_id,accion,estado_anterior,estado_nuevo,motivo)
       VALUES($1,$2,'creacion','borrador','borrador','Creación del borrador por su representante')`, [created.rows[0].id, req.representanteId]);
     await client.query('COMMIT');
@@ -120,11 +200,16 @@ async function publicar(req, res) {
     await client.query('BEGIN');
     const inst = await authorizedInstitution(client, req.params.id, req.representanteId);
     if (!inst) { await client.query('ROLLBACK'); return res.status(403).json({ message: 'No tienes permiso para esta institución.' }); }
-    const found = await client.query('SELECT id,estado,inicio,es_demo FROM jornadas WHERE id=$1 AND institucion_id=$2 FOR UPDATE', [req.params.jornadaId, req.params.id]);
+    const found = await client.query('SELECT id,estado,inicio,fin,comunidad_id,es_demo FROM jornadas WHERE id=$1 AND institucion_id=$2 FOR UPDATE', [req.params.jornadaId, req.params.id]);
     if (!found.rowCount || !canPublish(found.rows[0], opciones())) {
       await client.query('ROLLBACK'); return res.status(409).json({ message: 'Solo puedes publicar borradores con fecha futura de tu institución.' });
     }
-    const changed = await client.query(`UPDATE jornadas SET estado='publicada',postulaciones_habilitadas=TRUE
+    // Un borrador antiguo (versión 1) también debe cumplir RN-11 y RN-13 para publicarse.
+    const duracion = revisarDuracion(found.rows[0].inicio, found.rows[0].fin);
+    if (!duracion.ok) { await client.query('ROLLBACK'); return falla(res, { ...duracion, message: `${duracion.message} Edita el borrador antes de publicarlo.` }); }
+    const municipio = revisarMunicipio(await municipioDeComunidad(client, found.rows[0].comunidad_id));
+    if (!municipio.ok) { await client.query('ROLLBACK'); return falla(res, municipio); }
+    const changed = await client.query(`UPDATE jornadas SET estado='publicada',postulaciones_habilitadas=TRUE,reglas_v2=TRUE
       WHERE id=$1 AND institucion_id=$2 RETURNING id,titulo,estado`, [req.params.jornadaId, req.params.id]);
     await client.query(`INSERT INTO jornadas_historial (jornada_id,actor_id,accion,estado_anterior,estado_nuevo,motivo)
       VALUES($1,$2,'publicacion','borrador','publicada','Publicación de la jornada por su representante')`, [req.params.jornadaId, req.representanteId]);
@@ -246,7 +331,7 @@ router.get('/instituciones/:id/jornadas/:jornadaId/historial', async (req, res) 
 async function editar(req, res) {
   if (!ids(req.params.id, req.params.jornadaId)) return res.status(400).json({ message: 'Identificador inválido.' });
   const checked = validateDraftEdit(req.body);
-  if (!checked.ok) return res.status(400).json({ message: checked.message });
+  if (!checked.ok) return falla(res, checked);
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({ message: 'Base de datos no disponible.' });
   try {
@@ -258,12 +343,16 @@ async function editar(req, res) {
     if (!jornada.rowCount || !draftCanEdit(jornada.rows[0], opciones())) {
       await client.query('ROLLBACK'); return res.status(409).json({ message: 'Solo pueden editarse borradores con fecha futura.' });
     }
-    const { titulo, descripcion, comunidadId, cupo, inicio, fin } = checked.value;
-    const community = await client.query('SELECT id FROM comunidades WHERE id=$1', [comunidadId]);
-    if (!community.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'Comunidad no encontrada.' }); }
+    const { titulo, descripcion, comunidadId, cupo, inicio, fin, lenguas } = checked.value;
+    const community = await municipioDeComunidad(client, comunidadId);
+    if (!community) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'Comunidad no encontrada.' }); }
+    const municipio = revisarMunicipio(community); // RN-13
+    if (!municipio.ok) { await client.query('ROLLBACK'); return falla(res, municipio); }
     const result = await client.query(`UPDATE jornadas SET titulo=$1, descripcion=$2, comunidad_id=$3,
-      cupo=$4, inicio=$5, fin=$6 WHERE id=$7 AND institucion_id=$8 RETURNING id,titulo,estado`,
+      cupo=$4, inicio=$5, fin=$6, reglas_v2=TRUE WHERE id=$7 AND institucion_id=$8 RETURNING id,titulo,estado`,
       [titulo, descripcion, comunidadId, cupo, inicio, fin, req.params.jornadaId, req.params.id]);
+    const errorLengua = await guardarLenguas(client, req.params.jornadaId, lenguas);
+    if (errorLengua) { await client.query('ROLLBACK'); return res.status(400).json({ code: 'DATOS_INVALIDOS', message: errorLengua }); }
     await client.query(`INSERT INTO jornadas_historial (jornada_id,actor_id,accion,estado_anterior,estado_nuevo,motivo)
       VALUES($1,$2,'edicion','borrador','borrador','Edición del borrador por su representante')`, [req.params.jornadaId, req.representanteId]);
     await client.query('COMMIT');
@@ -282,6 +371,13 @@ async function transicion(req, res) {
   if (!ids(req.params.id, req.params.jornadaId)) return res.status(400).json({ message: 'Identificador inválido.' });
   const checked = validateLifecycleAction(req.body);
   if (!checked.ok) return res.status(400).json({ message: checked.message });
+  // RF-26: al finalizar se registra el total de personas interesadas (sin nombres).
+  let interesadas = null;
+  if (checked.accion === 'finalizar') {
+    const v = validarPersonasInteresadas(req.body.personasInteresadas);
+    if (!v.ok) return res.status(400).json({ code: 'DATOS_INVALIDOS', message: v.message });
+    interesadas = v.value;
+  }
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({ message: 'Base de datos no disponible.' });
   try {
@@ -297,9 +393,10 @@ async function transicion(req, res) {
     const choice = evaluateLifecycle({ jornada: result.rows[0], accion: checked.accion,
       pendientes: counts.rows[0].pendientes, aceptadas: counts.rows[0].aceptadas, opciones: opciones() });
     if (!choice.ok) { await client.query('ROLLBACK'); return res.status(409).json({ message: choice.message }); }
-    const changed = await client.query(`UPDATE jornadas SET estado=$1,postulaciones_habilitadas=FALSE
-      WHERE id=$2 AND institucion_id=$3 RETURNING id,titulo,estado,postulaciones_habilitadas`,
-      [choice.estado, req.params.jornadaId, req.params.id]);
+    const changed = await client.query(`UPDATE jornadas SET estado=$1,postulaciones_habilitadas=FALSE,
+        personas_interesadas=COALESCE($4::integer, personas_interesadas)
+      WHERE id=$2 AND institucion_id=$3 RETURNING id,titulo,estado,postulaciones_habilitadas,personas_interesadas`,
+      [choice.estado, req.params.jornadaId, req.params.id, interesadas]);
     const accion = { cerrar: 'cierre', cancelar: 'cancelacion', finalizar: 'finalizacion' }[checked.accion];
     await client.query(`INSERT INTO jornadas_historial (jornada_id,actor_id,accion,estado_anterior,estado_nuevo,motivo)
       VALUES($1,$2,$3,$4,$5,$6)`, [req.params.jornadaId, req.representanteId, accion, result.rows[0].estado, choice.estado, checked.motivo]);

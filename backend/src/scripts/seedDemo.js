@@ -1,6 +1,7 @@
 // Datos de demostracion para ver la plataforma funcionando.
 // Uso:  npm.cmd run db:seed:demo -- --confirmar            (crea lo que falte; conserva contrasenas existentes)
 //       npm.cmd run db:seed:demo -- --confirmar --reiniciar-claves   (genera contrasenas nuevas para las cuentas)
+//       npm.cmd run db:seed:demo -- --confirmar --retirar-demo-v1     (cancela las jornadas demo de la version 1)
 // En un servidor con NODE_ENV=production agrega tambien --confirmar-produccion.
 //
 // Crea: una cuenta administradora, una cuenta institucional (representante de la
@@ -50,27 +51,41 @@ const COMUNIDADES = [
 ];
 
 const AVISO = 'Jornada de demostración creada para mostrar cómo funciona Nexo Ñuu: no es una convocatoria real.';
-// [titulo, comunidad, dias desde hoy, cupo, lenguas [[nombre, prioridad]], descripcion, estado]
+// Versión 2 (DEC-03, DEC-05): una jornada por región, en municipios prioritarios (migración 011), de 1 a 3 días.
+// La jornada difunde e invita: no enseña a leer. Por eso no se llaman «Círculo de lectura» ni «Taller».
+// [titulo, comunidad cabecera (= municipio), días desde hoy, duración en días, cupo, lenguas [[nombre, prioridad]], descripcion, estado]
 const JORNADAS = [
-  ['Círculo de lectura bilingüe en San Bartolo Coyotepec', 'San Bartolo Coyotepec', 9, 12, [['Zapoteco', 'deseable']],
-    'Sesiones de lectura en voz alta y escritura de palabras cotidianas para personas adultas, con apoyo en español y zapoteco. Se buscan personas que acompañen la práctica y preparen materiales sencillos.', 'publicada'],
-  ['Taller de lectura y escritura para personas adultas en Huajuapan', 'Huajuapan de León', 16, 15, [['Mixteco', 'deseable']],
-    'Taller de dos días para reforzar la lectura y la escritura con ejercicios prácticos: recados, recetas y documentos de uso diario. Se valora hablar mixteco para acompañar a quienes lo prefieran.', 'publicada'],
-  ['Jornada de alfabetización comunitaria en Juchitán', 'Juchitán de Zaragoza', 23, 20, [['Zapoteco', 'requerida']],
-    'Jornada de acompañamiento a círculos de estudio en la comunidad. Las actividades se realizan en zapoteco del Istmo y en español, por lo que se requiere hablar zapoteco.', 'publicada'],
-  ['Acompañamiento a círculos de estudio en Guelatao de Juárez', 'Guelatao de Juárez', 30, 10, [['Zapoteco', 'deseable']],
-    'Apoyo a personas asesoras durante sesiones de lectura y escritura: organización del espacio, lectura compartida y registro de avances del grupo, sin datos personales.', 'publicada'],
-  ['Elaboración de materiales de lectura en Huautla de Jiménez', 'Huautla de Jiménez', 37, 8, [],
-    'Jornada para diseñar e imprimir tarjetas de palabras, carteles y cuadernillos de práctica con la comunidad. Ideal para personas con habilidades de diseño o ilustración.', 'publicada'],
-  ['Jornada de apoyo logístico en centros comunitarios de Tuxtepec', 'San Juan Bautista Tuxtepec', 44, 14, [['Chinanteco', 'deseable']],
-    'Apoyo en la organización de sesiones, registro de asistentes al círculo y difusión de horarios. Hablar chinanteco ayuda a comunicar la invitación a más familias.', 'publicada'],
-  ['Círculo de lectura costero en Santa María Huatulco', 'Santa María Huatulco', 58, 12, [['Español', 'requerida']],
-    'Lecturas breves y juegos de palabras para personas adultas que retoman sus estudios. Se busca apoyo para conducir actividades y preparar materiales.', 'publicada'],
-  ['Difusión de servicios de alfabetización en Miahuatlán', 'Miahuatlán de Porfirio Díaz', 72, 10, [['Zapoteco', 'deseable']],
-    'Jornada para informar a la comunidad sobre las opciones gratuitas de alfabetización que ya existen y cómo inscribirse. Incluye perifoneo y visitas a espacios públicos.', 'publicada'],
-  ['Taller de escritura con personas mayores en Teotitlán del Valle', 'Teotitlán del Valle', 86, 10, [['Zapoteco', 'deseable']],
-    'Borrador de jornada: taller de escritura de historias familiares con personas mayores. La institución lo revisará antes de publicarlo.', 'borrador'],
+  ['Jornada de difusión e invitación en Coicoyán de las Flores', 'Coicoyán de las Flores', 9, 3, 12, [['Mixteco', 'deseable']],
+    'Recorrido de tres días para informar a las familias sobre las opciones gratuitas de alfabetización que ya existen y cómo inscribirse. Se valora hablar mixteco para conversar con quienes lo prefieran.', 'publicada'],
+  ['Invitación comunitaria a la alfabetización en Santa María la Asunción', 'Santa María la Asunción', 16, 2, 10, [['Mazateco', 'deseable']],
+    'Visitas a espacios públicos y reuniones comunitarias para invitar a personas adultas a inscribirse en los servicios de alfabetización. Hablar mazateco ayuda a llevar la invitación a más familias.', 'publicada'],
+  ['Jornada de difusión en Santiago Yaitepec', 'Santiago Yaitepec', 23, 2, 10, [['Chatino', 'deseable']],
+    'Difusión de horarios y lugares de inscripción, entrega de materiales informativos y registro de cuántas personas muestran interés, sin pedir nombres.', 'publicada'],
+  ['Invitación a círculos de estudio en Coatecas Altas', 'Coatecas Altas', 30, 1, 8, [['Zapoteco', 'deseable']],
+    'Un día de perifoneo y visitas casa por casa para invitar a personas adultas a conocer las opciones de alfabetización cercanas.', 'publicada'],
+  ['Jornada informativa en San Juan Guichicovi', 'San Juan Guichicovi', 37, 3, 14, [['Mixe', 'deseable']],
+    'Tres días de difusión en la cabecera y localidades cercanas: carteles, reuniones breves y orientación sobre cómo inscribirse. Hablar mixe facilita la conversación.', 'publicada'],
+  ['Difusión de servicios de alfabetización en San José Lachiguiri', 'San José Lachiguiri', 44, 2, 8, [['Zapoteco', 'deseable']],
+    'Jornada para explicar a la comunidad qué servicios gratuitos de alfabetización existen y acompañar a quienes quieran inscribirse.', 'publicada'],
+  ['Jornada de invitación en San José Independencia', 'San José Independencia', 58, 2, 10, [['Mazateco', 'deseable']],
+    'Visitas a espacios comunitarios para invitar a personas adultas a retomar sus estudios y orientar sobre los requisitos de inscripción.', 'publicada'],
+  ['Difusión comunitaria en Mixistlán de la Reforma', 'Mixistlán de la Reforma', 72, 1, 8, [['Mixe', 'deseable']],
+    'Borrador de jornada: un día de difusión e invitación en la cabecera municipal. La institución lo revisará antes de publicarlo.', 'borrador'],
 ];
+// Títulos de las jornadas de demostración de la versión 1 (municipios no prioritarios y nombres que sugieren clases).
+// Solo `--retirar-demo-v1` las cancela; nunca se hace automáticamente.
+const TITULOS_V1 = [
+  'Círculo de lectura bilingüe en San Bartolo Coyotepec',
+  'Taller de lectura y escritura para personas adultas en Huajuapan',
+  'Jornada de alfabetización comunitaria en Juchitán',
+  'Acompañamiento a círculos de estudio en Guelatao de Juárez',
+  'Elaboración de materiales de lectura en Huautla de Jiménez',
+  'Jornada de apoyo logístico en centros comunitarios de Tuxtepec',
+  'Círculo de lectura costero en Santa María Huatulco',
+  'Difusión de servicios de alfabetización en Miahuatlán',
+  'Taller de escritura con personas mayores en Teotitlán del Valle',
+];
+const retirarV1 = args.includes('--retirar-demo-v1');
 
 const generarClave = () => `Nexo-${randomBytes(9).toString('base64url')}`;
 const fechaEn = (dias, hora) => {
@@ -143,15 +158,20 @@ try {
   }
   const lenguas = Object.fromEntries((await client.query('SELECT nombre, id FROM lenguas')).rows.map((l) => [l.nombre, l.id]));
 
-  // 4. Jornadas de demostracion
+  // 4. Jornadas de demostracion (version 2): en las cabeceras de municipios prioritarios que crea la migracion 011.
+  const cabecera = async (nombre) => (await client.query(`SELECT c.id FROM comunidades c JOIN municipios m ON m.id=c.municipio_id
+    WHERE c.nombre=$1 AND m.nombre=$1`, [nombre])).rows[0]?.id;
   const jornadaId = {};
   let creadas = 0;
-  for (const [titulo, comunidadNombre, dias, cupo, lenguasJ, descripcion, estado] of JORNADAS) {
+  for (const [titulo, comunidadNombre, dias, duracion, cupo, lenguasJ, descripcion, estado] of JORNADAS) {
     const existente = (await client.query('SELECT id FROM jornadas WHERE institucion_id=$1 AND titulo=$2', [inst.id, titulo])).rows[0];
     if (existente) { jornadaId[titulo] = existente.id; continue; }
-    const j = (await client.query(`INSERT INTO jornadas (institucion_id, comunidad_id, creado_por, titulo, descripcion, inicio, fin, cupo, estado, es_demo, postulaciones_habilitadas)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE,$10) RETURNING id`,
-      [inst.id, comunidad[comunidadNombre], ids.institucion, titulo, `${descripcion}\n\n${AVISO}`, fechaEn(dias, 10), fechaEn(dias, 14), cupo, estado, estado === 'publicada'])).rows[0];
+    const comunidadId = await cabecera(comunidadNombre);
+    if (!comunidadId) throw new Error(`Falta la comunidad «${comunidadNombre}»: aplica la migración 011.`);
+    // reglas_v2=TRUE: cumple RN-11 (de 9:00 del primer día a 17:00 del último, máximo 3 días) y RN-13.
+    const j = (await client.query(`INSERT INTO jornadas (institucion_id, comunidad_id, creado_por, titulo, descripcion, inicio, fin, cupo, estado, es_demo, postulaciones_habilitadas, reglas_v2)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE,$10,TRUE) RETURNING id`,
+      [inst.id, comunidadId, ids.institucion, titulo, `${descripcion}\n\n${AVISO}`, fechaEn(dias, 9), fechaEn(dias + duracion - 1, 17), cupo, estado, estado === 'publicada'])).rows[0];
     jornadaId[titulo] = j.id;
     creadas += 1;
     for (const [lengua, prioridad] of lenguasJ) {
@@ -177,14 +197,30 @@ try {
         ON CONFLICT DO NOTHING`, [ids.voluntario, lenguas[lengua], nivel]);
     }
   }
-  for (const titulo of ['Círculo de lectura bilingüe en San Bartolo Coyotepec', 'Jornada de alfabetización comunitaria en Juchitán']) {
+  for (const titulo of [JORNADAS[0][0], JORNADAS[1][0]]) {
     await client.query(`INSERT INTO postulaciones (jornada_id, voluntario_id, estado) VALUES ($1,$2,'pendiente')
       ON CONFLICT (jornada_id, voluntario_id) DO NOTHING`, [jornadaId[titulo], ids.voluntario]);
   }
 
+  // 6. Solo con --retirar-demo-v1: cancela las jornadas de demostracion de la version 1 de la institucion
+  //    demostrativa (por titulo exacto). Las solicitudes pendientes se rechazan, como en la moderacion.
+  let retiradas = 0;
+  if (retirarV1) {
+    const viejas = (await client.query(`SELECT id, estado FROM jornadas WHERE institucion_id=$1 AND es_demo=TRUE
+      AND titulo = ANY($2::text[]) AND estado IN ('borrador','publicada','cerrada') FOR UPDATE`, [inst.id, TITULOS_V1])).rows;
+    for (const v of viejas) {
+      await client.query("UPDATE jornadas SET estado='cancelada', postulaciones_habilitadas=FALSE WHERE id=$1", [v.id]);
+      await client.query("UPDATE postulaciones SET estado='rechazada', actualizada_en=now() WHERE jornada_id=$1 AND estado='pendiente'", [v.id]);
+      await client.query(`INSERT INTO jornadas_historial (jornada_id, actor_id, accion, estado_anterior, estado_nuevo, motivo)
+        VALUES ($1,$2,'cancelacion',$3,'cancelada','Jornada de demostración de la versión 1 retirada: no cumple los criterios de municipio prioritario y duración de la versión 2')`,
+      [v.id, ids.institucion, v.estado]);
+      retiradas += 1;
+    }
+  }
+
   await client.query('COMMIT');
 
-  // 6. Credenciales fuera de Git
+  // 7. Credenciales fuera de Git
   if (Object.keys(claves).length) {
     const ruta = fileURLToPath(new URL('../../credenciales-demo.local.txt', import.meta.url));
     const lineas = [
@@ -202,6 +238,8 @@ try {
   } else {
     console.log('Las cuentas ya existían: se conservaron sus contraseñas (usa --reiniciar-claves para generar nuevas).');
   }
+  if (retirarV1) console.log(`Jornadas de la versión 1 retiradas: ${retiradas}.`);
+  else console.log('Las jornadas de demostración de la versión 1 se conservan. Para cancelarlas: --retirar-demo-v1');
   console.log(`Listo: ${creadas} jornadas nuevas, ${COMUNIDADES.length} comunidades revisadas, ${CUENTAS.length} cuentas de demostración (una institución en revisión).`);
   if (process.env.ALLOW_DEMO_POSTULACIONES !== '1') {
     console.log('AVISO: agrega ALLOW_DEMO_POSTULACIONES=1 en backend/.env para que las jornadas de demostración acepten postulaciones.');

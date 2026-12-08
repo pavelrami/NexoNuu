@@ -1,4 +1,6 @@
-export const validInstitutionId = (value) => typeof value === 'string' && /^[1-9]\d{0,14}$/.test(value);
+import { revisarDuracion, validarLenguasJornada } from './reglasJornada.js';
+
+export const validInstitutionId =(value) => typeof value === 'string' && /^[1-9]\d{0,14}$/.test(value);
 
 export function validateNewJornada(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, message: 'Formulario invalido.' };
@@ -11,9 +13,13 @@ export function validateNewJornada(body) {
   if (typeof body.inicio !== 'string' || typeof body.fin !== 'string' || !/T\d{2}:\d{2}/.test(body.inicio) || !/T\d{2}:\d{2}/.test(body.fin)) return { ok: false, message: 'Indica fecha y horario de inicio y termino.' };
   const inicio = new Date(body.inicio), fin = new Date(body.fin);
   if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(fin.getTime()) || inicio.getTime() <= Date.now()) return { ok: false, message: 'La jornada debe comenzar en una fecha futura.' };
-  if (fin <= inicio || fin.getTime() - inicio.getTime() > 7 * 24 * 3600 * 1000) return { ok: false, message: 'La fecha de cierre debe ser posterior al inicio, con duracion maxima de 7 dias.' };
+  // RN-11 (versión 2): 3 días naturales en hora de Oaxaca. Antes eran 7 días sin fuente.
+  const duracion = revisarDuracion(inicio, fin);
+  if (!duracion.ok) return duracion;
+  const lenguas = validarLenguasJornada(body.lenguas);
+  if (!lenguas.ok) return lenguas;
   const esDemo = body.esDemo === true;
-  return { ok: true, value: { titulo, descripcion, comunidadId: String(body.comunidadId), cupo: body.cupo, inicio: inicio.toISOString(), fin: fin.toISOString(), esDemo } };
+  return { ok: true, value: { titulo, descripcion, comunidadId: String(body.comunidadId), cupo: body.cupo, inicio: inicio.toISOString(), fin: fin.toISOString(), esDemo, lenguas: lenguas.value } };
 }
 
 /** Las jornadas de demostracion se gestionan solo si el servidor lo permite (ALLOW_DEMO_POSTULACIONES=1). */
