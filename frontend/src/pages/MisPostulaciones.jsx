@@ -106,7 +106,9 @@ export default function MisPostulaciones() {
               </td>
             <td data-label="Institución">{nombreInstitucion(p.institucion)}</td>
             <td data-label="Fecha" className="p-num">{fechaCorta(p.inicio)}<small>{hora(p.inicio)}</small></td>
-            <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} />
+            <td data-label="Estado"><span className="p-chips">
+              {/* Si la jornada ya no está vigente, «En revisión» o «Aceptada» confunden: se muestra solo qué pasó con la jornada. */}
+              {(esVigente(p) || !['pendiente', 'aceptada'].includes(p.estado)) && <EstadoPostulacion estado={p.estado} />}
               {SITUACION[p.situacion] && <Chip tono={SITUACION[p.situacion][1]}>{SITUACION[p.situacion][0]}</Chip>}</span></td>
             <td className="p-celda-accion"><span className="p-acciones" style={{ justifyContent: 'flex-end' }}>
               {esVigente(p) && <Link className="btn btn-outline btn-sm" to={`/jornadas/${p.jornadaId}`}>Ver jornada</Link>}

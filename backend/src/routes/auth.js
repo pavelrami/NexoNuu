@@ -8,6 +8,26 @@ import { googleConfigurado } from './google.js';
 import { AVISO_VERSION, validarAceptacionesRegistro } from '../lib/aceptaciones.js';
 import { normalizeInstitutionRequest, normalizarCluni } from '../lib/institucionValidation.js';
 import { accesoDe, cuentaPorCorreo, cuentaPorSesion, exigirSesion, pendientesDe, usuarioPublico } from './sesion.js';
+import { esNombreCompleto, huellaCurp, validarCurp } from '../lib/curp.js';
+import { hoyEnOaxaca } from './comun.js';
+
+// Clave de la huella de la CURP (CURP_CLAVE en .env). En producción es obligatoria; en desarrollo y pruebas
+// hay una clave local para no bloquear. Si cambia, las huellas anteriores dejan de coincidir.
+function claveCurp() {
+  if (process.env.CURP_CLAVE) return process.env.CURP_CLAVE;
+  return process.env.NODE_ENV === 'production' ? null : 'clave-local-solo-para-desarrollo';
+}
+const curpRegistrada = { code: 'CURP_REGISTRADA', message: 'Ya existe una cuenta con esa CURP. Inicia sesión o usa “¿Olvidaste tu contraseña?”.' };
+const registroNoDisponible = { code: 'REGISTRO_NO_DISPONIBLE', message: 'El registro no está disponible por ahora. Intenta más tarde.' };
+
+/** CURP del cuerpo: valida formato y edad y devuelve la huella. Responde 400, 422 o 503 si algo falla. */
+function huellaDeCurpEnviada(req, res) {
+  const curp = validarCurp(req.body?.curp, hoyEnOaxaca());
+  if (!curp.ok) { res.status(curp.regla ? 422 : 400).json({ code: curp.regla ? 'MENOR_DE_EDAD' : 'CURP_INVALIDA', message: curp.message }); return null; }
+  const clave = claveCurp();
+  if (!clave) { console.error('Falta CURP_CLAVE en el servidor'); res.status(503).json(registroNoDisponible); return null; }
+  return huellaCurp(curp.curp, clave);
+}
 
 const auth = Router();
 auth.use((_req, res, next) => {
@@ -51,18 +71,23 @@ async function createEmailToken(client, userId) {
   return token;
 }
 
-// Registro de voluntariado (RN-19, RN-27): exige declarar 18 años o más y aceptar el aviso de privacidad.
+// Registro de voluntariado (RN-19, RN-27): nombre completo, CURP válida de una persona de 18 años o más
+// y aviso de privacidad aceptado. La CURP no se guarda: solo su huella, para no repetir cuentas.
 auth.post('/registro', registrationLimit, async (req, res) => {
   const { nombre, correo, password } = req.body || {};
   const email = normalizeEmail(correo);
-  if (!nombreValido(nombre) || !validEmail(email) || !validPassword(password)) {
-    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: datosInvalidos });
+  if (!esNombreCompleto(nombre) || !validEmail(email) || !validPassword(password)) {
+    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: `Escribe tu nombre y al menos un apellido, un correo válido y una contraseña de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres.` });
   }
+  const huella = huellaDeCurpEnviada(req, res);
+  if (!huella) return;
   const aceptado = validarAceptacionesRegistro(req.body, 'voluntariado');
   if (!aceptado.ok) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: aceptado.message });
   // Primero el duplicado: es el mensaje más útil para quien ya tiene cuenta.
   const yaExiste = await pool.query('SELECT 1 FROM usuarios WHERE lower(correo)=$1 LIMIT 1', [email]).catch(() => ({ rowCount: 0 }));
   if (yaExiste.rowCount) return res.status(409).json(correoRegistrado);
+  const mismaCurp = await pool.query('SELECT 1 FROM usuarios WHERE curp_huella=$1 LIMIT 1', [huella]).catch(() => ({ rowCount: 0 }));
+  if (mismaCurp.rowCount) return res.status(409).json(curpRegistrada);
   // Solo correos que existen: el dominio debe recibir correo y después se confirma el buzón con un enlace.
   const dominio = await comprobarDominio(email);
   if (!dominio.ok) {
@@ -77,9 +102,10 @@ auth.post('/registro', registrationLimit, async (req, res) => {
     const previous = await client.query('SELECT id FROM usuarios WHERE lower(correo) = $1 LIMIT 1', [email]);
     if (previous.rowCount) { await client.query('ROLLBACK'); return res.status(409).json(correoRegistrado); }
     // La versión del aviso la pone el servidor (AVISO_VERSION), no el navegador.
+    // mayor_edad_declarada_en: ahora la edad sale de la CURP, no de una casilla.
     const inserted = await client.query(`INSERT INTO usuarios (nombre, correo, password_hash, estado, tipo_registro,
-        mayor_edad_declarada_en, aviso_version, aviso_aceptado_en)
-      VALUES ($1, $2, $3, 'activo', 'voluntariado', now(), $4, now()) RETURNING id`, [nombre.trim(), email, passwordHash, AVISO_VERSION]);
+        mayor_edad_declarada_en, aviso_version, aviso_aceptado_en, curp_huella)
+      VALUES ($1, $2, $3, 'activo', 'voluntariado', now(), $4, now(), $5) RETURNING id`, [nombre.trim().replace(/\s+/g, ' '), email, passwordHash, AVISO_VERSION, huella]);
     const userId = inserted.rows[0].id;
     const roles = await client.query(`INSERT INTO usuario_rol (usuario_id, rol_id)
       SELECT $1, id FROM roles WHERE codigo = 'voluntario' RETURNING rol_id`, [userId]);
@@ -88,7 +114,7 @@ auth.post('/registro', registrationLimit, async (req, res) => {
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
-    if (error.code === '23505') return res.status(409).json(correoRegistrado);
+    if (error.code === '23505') return res.status(409).json(error.constraint === 'usuarios_curp_huella_uq' ? curpRegistrada : correoRegistrado);
     console.error('Error de registro:', error.code || error.message);
     return res.status(500).json({ code: 'REGISTRO_FALLIDO', message: 'No fue posible crear la cuenta. Intenta más tarde.' });
   } finally { client.release(); }
@@ -246,16 +272,20 @@ auth.post('/aceptaciones', limitRequests({ prefix: 'aceptaciones', max: 20, wind
   const faltan = pendientesDe(req.cuenta);
   if (faltan.completas) return res.json({ message: 'Ya tienes todo aceptado.', user: usuarioPublico(req.cuenta) });
   if (faltan.aviso && req.body?.aceptaAviso !== true) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: 'Marca la casilla del aviso de privacidad.' });
-  if (faltan.edad && req.body?.mayorEdad !== true) return res.status(422).json({ code: 'ACEPTACION_REQUERIDA', message: 'Para participar como voluntariado debes declarar que tienes 18 años o más.' });
+  // Cuentas de voluntariado sin edad comprobada (por ejemplo, creadas con Google): piden la CURP.
+  let huella = null;
+  if (faltan.edad) { huella = huellaDeCurpEnviada(req, res); if (!huella) return; }
   try {
     await pool.query(`UPDATE usuarios SET
         aviso_version = CASE WHEN $2 THEN $3 ELSE aviso_version END,
         aviso_aceptado_en = CASE WHEN $2 THEN now() ELSE aviso_aceptado_en END,
-        mayor_edad_declarada_en = CASE WHEN $4 THEN now() ELSE mayor_edad_declarada_en END
-      WHERE id=$1`, [req.cuenta.id, faltan.aviso, AVISO_VERSION, faltan.edad]);
+        mayor_edad_declarada_en = CASE WHEN $4 THEN now() ELSE mayor_edad_declarada_en END,
+        curp_huella = COALESCE($5, curp_huella)
+      WHERE id=$1`, [req.cuenta.id, faltan.aviso, AVISO_VERSION, faltan.edad, huella]);
     const cuenta = await cuentaPorSesion(pool, readCookie(req.get('cookie') || ''));
     return res.json({ message: 'Gracias. Quedó registrado.', user: usuarioPublico(cuenta) });
   } catch (error) {
+    if (error.code === '23505') return res.status(409).json(curpRegistrada);
     console.error('Error aceptaciones:', error.code || error.message);
     return res.status(500).json({ code: 'ACEPTACION_FALLIDA', message: 'No fue posible guardar la aceptación.' });
   }

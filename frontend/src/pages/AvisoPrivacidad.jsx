@@ -21,7 +21,8 @@ export default function AvisoPrivacidad() {
     <h2>2. Qué datos tratamos</h2>
     <ul>
       <li><strong>Cuenta:</strong> nombre, correo electrónico, contraseña protegida (nunca la guardamos en claro) y, si la usas, el identificador de tu cuenta de Google.</li>
-      <li><strong>Declaraciones:</strong> la fecha en que declaraste tener 18 años o más y la versión del aviso que aceptaste. No guardamos copias de identificaciones ni de comprobantes de estudios.</li>
+      <li><strong>CURP (solo voluntariado):</strong> la usamos al registrarte para confirmar que tiene un formato válido, que tienes 18 años o más y que no tienes otra cuenta. <strong>No guardamos la CURP:</strong> guardamos solo una huella cifrada que no permite conocerla y que sirve para impedir cuentas repetidas. No consultamos al RENAPO.</li>
+      <li><strong>Declaraciones:</strong> la fecha en que comprobamos tu mayoría de edad y la versión del aviso que aceptaste. No guardamos copias de identificaciones ni de comprobantes de estudios.</li>
       <li><strong>Perfil de voluntariado (opcional):</strong> comunidad de referencia, disponibilidad, habilidades, lenguas y variantes que hablas y una presentación breve.</li>
       <li><strong>Participación:</strong> tus postulaciones a jornadas y a etapas de círculos de estudio, su estado, las horas de formación inicial que la institución confirmó y tu avance en las capacitaciones (qué pasos marcaste como vistos).</li>
       <li><strong>Evaluaciones como persona asesora:</strong> al terminar una etapa, la institución organizadora califica asistencia, trato y cumplimiento de 1 a 3, sin comentarios escritos. Tú las ves completas en «Mis evaluaciones».</li>

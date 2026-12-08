@@ -70,6 +70,16 @@ export function navegador(base) {
 let contador = 0;
 export const correoNuevo = (prefijo = 'persona') => `${prefijo}${++contador}.${Date.now()}@pruebas.mx`;
 export const CLAVE = 'Clave-de-prueba-2026';
+// CURP ficticia (empieza con XEXA) con formato y dígito verificador correctos; cada llamada da una distinta.
+// Nace en 1990 (adulta); con `menor` nace en 2010.
+const CONSONANTES = 'BCDFGHJKLMNPQRSTVWXZ';
+export async function curpFicticia({ menor = false } = {}) {
+  const { digitoVerificador } = await import('../../src/lib/curp.js');
+  const n = ++contador; // distinto en cada llamada dentro de la misma corrida
+  const c = (i) => CONSONANTES[Math.floor(n / 20 ** i) % 20];
+  const base = `XEXA${menor ? '10' : '90'}0215HOC${c(0)}${c(1)}${c(2)}${menor ? 'A' : '0'}`;
+  return base + digitoVerificador(base);
+}
 
 export async function crearCuenta(pool, { roles = [], tipo = 'voluntariado', verificado = true, aceptado = true, clave = CLAVE, correo = correoNuevo() } = {}) {
   const { hashPassword } = await import('../../src/lib/security.js');

@@ -47,7 +47,7 @@ async function authRequest(path, { method = 'GET', payload } = {}) {
   return data;
 }
 // Incremento E: el registro envía la declaración de edad y la aceptación del aviso (casillas marcadas por la persona).
-export const register = (nombre, correo, password, { mayorEdad, aceptaAviso }) => authRequest('registro', { method: 'POST', payload: { nombre, correo, password, mayorEdad, aceptaAviso } });
+export const register = (nombre, correo, password, { curp, aceptaAviso }) => authRequest('registro', { method: 'POST', payload: { nombre, correo, password, curp, aceptaAviso } });
 export const registerInstitucion = (payload) => authRequest('registro-institucion', { method: 'POST', payload });
 export const registrarAceptaciones = (payload) => authRequest('aceptaciones', { method: 'POST', payload });
 export const verifyEmail = (token) => authRequest('verificar-correo', { method: 'POST', payload: { token } });

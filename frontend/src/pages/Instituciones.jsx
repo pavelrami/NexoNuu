@@ -50,7 +50,7 @@ export default function Instituciones() {
   return <div className="inst-page2" ref={ref}>
     <section className="container inst-hero">
       <div className="inst-hero-texto">
-        <span className="eyebrow eyebrow--ocre" data-reveal><span className="eyebrow-dot" /> Tecnología con propósito comunitario</span>
+        <span className="eyebrow eyebrow--ocre" data-reveal><span className="eyebrow-dot" /> Para instituciones</span>
         <h1 data-reveal>Espacio para <span className="subrayado" data-subraya>instituciones</span></h1>
         <div className="hero-actions" data-reveal>
           <Link className="btn btn-primary btn-lg" to={destino}>Registrar institución <Icon name="arrow" size={18} /></Link>
@@ -111,7 +111,7 @@ export default function Instituciones() {
       <div className="seccion-cabeza">
         <span className="kicker" data-reveal>Referencias públicas</span>
         <h2 data-split>Instituciones que ya alfabetizan en Oaxaca.</h2>
-        <p className="seccion-intro" data-reveal>Las citamos como referencia para que conozcas el ecosistema. No representan convenios con Nexo Ñuu.</p>
+        <p className="seccion-intro" data-reveal>Las mencionamos para que sepas quién más trabaja en esto. No tienen convenio con Nexo Ñuu.</p>
       </div>
       <div className="referencias">
         {referencias.map((p) => {

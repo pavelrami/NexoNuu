@@ -7,11 +7,12 @@ import { Icon } from '../components/Icons.jsx';
 import { PASSWORD_MIN } from '../utils/reglas.js';
 
 const TIPOS_ORG = ['Institución educativa', 'Asociación civil', 'Institución pública', 'Organización comunitaria', 'Institución ficticia de prueba'];
-const inicial = { nombre: '', correo: '', password: '', confirmar: '', mayorEdad: false, aceptaAviso: false,
+const inicial = { nombre: '', correo: '', curp: '', password: '', confirmar: '', aceptaAviso: false,
   org: { nombre: '', tipo: '', descripcion: '', sitioWeb: '', cluni: '' } };
 
 // Versión 2: el voluntariado y las instituciones se registran por separado (DEC-01).
-// Las casillas de edad y aviso empiezan SIN marcar: la persona las marca (DEC-02).
+// La casilla del aviso empieza SIN marcar (DEC-02). Incremento I: el voluntariado da su CURP; con ella
+// el servidor comprueba que es mayor de edad y que no tiene otra cuenta. La CURP no se guarda.
 export default function Registro() {
   const proveedores = useProveedores();
   const [params] = useSearchParams();
@@ -31,17 +32,18 @@ export default function Registro() {
   async function submit(event) {
     event.preventDefault(); setMessage(''); setError('');
     if (form.nombre.trim().length < 2) { setError('Escribe tu nombre completo.'); return; }
+    if (!esInst && form.nombre.trim().split(/s+/).length < 2) { setError('Escribe tu nombre y al menos un apellido.'); return; }
+    if (!esInst && form.curp.trim().length !== 18) { setError('La CURP tiene 18 caracteres.'); return; }
     if (form.password.length < PASSWORD_MIN) { setError(`La contraseña debe tener al menos ${PASSWORD_MIN} caracteres.`); return; }
     if (form.password !== form.confirmar) { setError('Las contraseñas no coinciden.'); return; }
-    if (!esInst && !form.mayorEdad) { setError('Para participar como voluntariado debes tener 18 años o más.'); return; }
     if (!form.aceptaAviso) { setError('Para crear la cuenta debes aceptar el aviso de privacidad.'); return; }
     setBusy(true);
     try {
       const data = esInst
         ? await registerInstitucion({ nombre: form.nombre, correo: form.correo, password: form.password, aceptaAviso: form.aceptaAviso, institucion: form.org })
-        : await register(form.nombre, form.correo, form.password, { mayorEdad: form.mayorEdad, aceptaAviso: form.aceptaAviso });
+        : await register(form.nombre, form.correo, form.password, { curp: form.curp.trim().toUpperCase(), aceptaAviso: form.aceptaAviso });
       setMessage(data.message); setSent(true);
-      setForm((f) => ({ ...f, password: '', confirmar: '' }));
+      setForm((f) => ({ ...f, password: '', confirmar: '', curp: '' }));
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -76,10 +78,16 @@ export default function Registro() {
       </fieldset>
       {esInst && <p className="auth-muted rol-nota">Una misma cuenta no puede ser voluntariado e institución. Si ya tienes cuenta de voluntariado, registra la institución con otro correo.</p>}
 
-      <label htmlFor="registro-nombre">{esInst ? 'Nombre de la persona que representa a la institución' : 'Nombre completo'}</label>
+      <label htmlFor="registro-nombre">{esInst ? 'Nombre de la persona que representa a la institución' : 'Nombre y apellidos'}</label>
       <input id="registro-nombre" name="nombre" autoComplete="name" required minLength={2} maxLength={140} value={form.nombre} onChange={update} disabled={busy} />
       <label htmlFor="registro-correo">{esInst ? 'Correo de la institución' : 'Correo electrónico'}</label>
       <input id="registro-correo" name="correo" type="email" autoComplete="email" required maxLength={254} value={form.correo} onChange={update} disabled={busy} placeholder="tu@correo.com" />
+      {!esInst && <>
+        <label htmlFor="registro-curp">CURP</label>
+        <input id="registro-curp" name="curp" required minLength={18} maxLength={18} autoComplete="off" spellCheck={false} autoCapitalize="characters"
+          className="campo-curp" value={form.curp} onChange={(e) => setForm((f) => ({ ...f, curp: e.target.value.toUpperCase().replace(/s/g, '') }))} disabled={busy} aria-describedby="curp-ayuda" />
+        <small id="curp-ayuda">Con ella confirmamos que eres mayor de edad y que no tienes otra cuenta. No la guardamos. <a href="https://www.gob.mx/curp/" target="_blank" rel="noopener noreferrer">¿No la recuerdas?</a></small>
+      </>}
 
       {esInst && <fieldset className="registro-org">
         <legend>Datos de la organización</legend>
@@ -109,8 +117,6 @@ export default function Registro() {
       {form.confirmar && <small id="confirmar-ayuda" className={form.confirmar === form.password ? 'ok-texto' : 'error-texto'}>{form.confirmar === form.password ? 'Las contraseñas coinciden.' : 'Las contraseñas no coinciden.'}</small>}
 
       <div className="registro-casillas">
-        {!esInst && <label className="casilla"><input type="checkbox" name="mayorEdad" checked={form.mayorEdad} onChange={update} disabled={busy} />
-          <span>Declaro que tengo <strong>18 años o más</strong>. La institución lo comprobará antes de aceptarme.</span></label>}
         <label className="casilla"><input type="checkbox" name="aceptaAviso" checked={form.aceptaAviso} onChange={update} disabled={busy} />
           <span>Leí y acepto el <Link to="/aviso-de-privacidad" target="_blank" rel="noopener">aviso de privacidad</Link>.</span></label>
       </div>

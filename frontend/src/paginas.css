@@ -440,6 +440,7 @@
 .casilla{display:flex!important;align-items:flex-start;gap:10px;font-weight:400!important;font-size:.88rem!important;line-height:1.5;color:var(--tinta);cursor:pointer;margin:0!important}
 .casilla input[type=checkbox]{width:20px!important;height:20px!important;min-height:0!important;padding:0!important;margin:1px 0 0!important;flex:none;accent-color:var(--verde-700);box-shadow:none}
 .casilla a{color:var(--verde-700);font-weight:700;text-decoration:underline}
+.campo-curp{text-transform:uppercase;letter-spacing:.06em;font-family:ui-monospace,Consolas,monospace}
 .auth-info{border-radius:10px;padding:11px 14px;font-size:.88rem;line-height:1.5;background:var(--ocre-100);color:#6f4309;border:1px solid var(--ocre-300)}
 .aviso-privacidad{max-width:860px}
 .aviso-privacidad h2{font-size:1.2rem;margin:30px 0 10px}

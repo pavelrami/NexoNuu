@@ -26,7 +26,6 @@ export default function Biblioteca() {
     <section className="page-hero">
       <Topo className="page-hero-topo" seed={8} centros={[[0.85, 0.2, 7]]} />
       <div className="container">
-        <span className="kicker" data-reveal>Informar · Biblioteca</span>
         <h1 data-split>Biblioteca de materiales</h1>
         <p className="page-intro" data-reveal>Materiales para orientar a quienes acompañan a personas adultas. Cada uno lo propuso una institución y lo aprobó una persona revisora independiente. Orientan: no sustituyen la formación inicial.</p>
       </div>
@@ -70,7 +69,6 @@ export function RecursoBiblioteca() {
     {estado.fase === 'error' && <div role="alert" className="vacio"><Nuu className="vacio-nuu" />
       <div><h1 className="detalle-error-titulo">Material no disponible</h1><p>{estado.error}</p></div></div>}
     {c && <article className="recurso">
-      <span className="kicker">Informar · Biblioteca</span>
       <h1>{c.titulo}</h1>
       <p className="recurso-meta">Autor: <strong>{c.autor}</strong>{c.institucion ? ` · Propuesto por ${nombreInstitucion(c.institucion)}` : ''}</p>
       <VideoYoutube id={c.youtubeId} titulo={c.titulo} />

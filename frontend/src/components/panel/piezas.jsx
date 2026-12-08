@@ -177,7 +177,7 @@ export function Vacio({ icono = 'sparkle', titulo, children, accion }) {
 export function PanelCabeza({ kicker, titulo, children, acciones }) {
   return <header className="p-cabeza">
     <div>
-      {kicker && <p className="p-kicker">{kicker}</p>}
+      {/* El kicker se dejó de mostrar (Incremento I): el título basta. */}
       <h1>{titulo}</h1>
       {children && <p className="p-cabeza-texto">{children}</p>}
     </div>

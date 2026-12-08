@@ -30,7 +30,6 @@ export default function Voluntariado() {
   const destino = user ? '/mi-perfil-voluntario' : '/registro';
   return <div className="vol-page" ref={ref}>
     <section className="vol-hero container">
-      <span className="kicker" data-reveal>Tecnología con propósito comunitario · Voluntariado</span>
       <h1 className="vol-titulo" data-reveal>Súmate al <span className="pastilla">voluntariado</span></h1>
       <p className="page-intro" data-reveal>Nexo Ñuu te permite registrar un perfil de colaboración con tus habilidades, región, disponibilidad y lenguas originarias, incluidas sus variantes cuando corresponda.</p>
     </section>

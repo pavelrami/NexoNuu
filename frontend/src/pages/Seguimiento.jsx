@@ -43,7 +43,6 @@ export default function Seguimiento() {
 
   return <div className="seg-page" ref={ref}>
     <section className="container seg-hero">
-      <span className="kicker" data-reveal>Módulo Dar seguimiento</span>
       <h1 data-split>Coordinación y seguimiento de cada jornada</h1>
       <p className="page-intro" data-reveal>El seguimiento registra cómo avanza la coordinación de una jornada, no los aprendizajes de las personas. Así las instituciones rinden cuentas sin exponer a nadie.</p>
       {esRepresentante

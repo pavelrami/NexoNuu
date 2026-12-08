@@ -7,9 +7,10 @@ test('RN-27: el registro sin aceptar el aviso se rechaza', () => {
   assert.equal(validarAceptacionesRegistro({ aceptaAviso: 'true', mayorEdad: true }).ok, false);
   assert.equal(validarAceptacionesRegistro({ aceptaAviso: true, mayorEdad: true }).ok, true);
 });
-test('RN-19: el voluntariado declara 18 años o más; la institución solo acepta el aviso', () => {
-  assert.equal(validarAceptacionesRegistro({ aceptaAviso: true }, 'voluntariado').ok, false);
-  assert.equal(validarAceptacionesRegistro({ aceptaAviso: true }, 'institucion').ok, true);
+// Incremento I: la edad ya no es una casilla; se comprueba con la CURP (test/curp.test.js).
+test('RN-19: la casilla de edad ya no decide; basta el aviso aceptado', () => {
+  assert.equal(validarAceptacionesRegistro({ aceptaAviso: true }).ok, true);
+  assert.equal(validarAceptacionesRegistro({ aceptaAviso: true, mayorEdad: false }).ok, true);
 });
 test('cuentas anteriores: se sabe qué falta aceptar', () => {
   const antigua = aceptacionesPendientes({ roles: ['voluntario'], tipoRegistro: 'voluntariado' });

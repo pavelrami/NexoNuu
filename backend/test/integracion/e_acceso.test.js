@@ -1,7 +1,7 @@
 // Incremento E: acceso institucional, edad, aviso de privacidad y contraseña (RN-14, 15, 16, 19, 27; RNF-08).
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { omitir, levantar, navegador, crearCuenta, crearInstitucion, correoNuevo, entrar, CLAVE } from './entorno.js';
+import { omitir, levantar, navegador, crearCuenta, crearInstitucion, correoNuevo, entrar, CLAVE, curpFicticia } from './entorno.js';
 
 let api, pool, base, admin, adminNav;
 const orgValida = () => ({ nombre: `Centro Comunitario Prueba ${Date.now()}${Math.random().toString(36).slice(2, 6)}`, tipo: 'Asociación civil',
@@ -31,11 +31,11 @@ const confirmarCorreo = (id) => pool.query('UPDATE usuarios SET correo_verificad
 
 test('RN-27: el registro sin aceptar el aviso se rechaza y el servidor fija la versión', { skip: omitir }, async () => {
   const nav = navegador(base);
-  const sin = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona', correo: correoNuevo(), password: CLAVE, mayorEdad: true });
+  const sin = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona Prueba', correo: correoNuevo(), password: CLAVE, curp: await curpFicticia() });
   assert.equal(sin.status, 422);
   assert.equal(sin.datos.code, 'ACEPTACION_REQUERIDA');
   const correo = correoNuevo();
-  const con = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona', correo, password: CLAVE, mayorEdad: true, aceptaAviso: true, avisoVersion: 'falsa', rol: 'administrador' });
+  const con = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona Prueba', correo, password: CLAVE, curp: await curpFicticia(), aceptaAviso: true, avisoVersion: 'falsa', rol: 'administrador' });
   assert.equal(con.status, 201);
   const fila = (await pool.query('SELECT id, aviso_version, mayor_edad_declarada_en FROM usuarios WHERE correo=$1', [correo])).rows[0];
   const { AVISO_VERSION } = await import('../../src/lib/aceptaciones.js');
@@ -45,16 +45,37 @@ test('RN-27: el registro sin aceptar el aviso se rechaza y el servidor fija la v
   assert.deepEqual(await rolesDe(fila.id), ['voluntario']);
 });
 
-test('RN-19: el registro de voluntariado sin declarar la mayoría de edad se rechaza', { skip: omitir }, async () => {
-  const r = await navegador(base).pedir('POST', '/api/auth/registro', { nombre: 'Persona', correo: correoNuevo(), password: CLAVE, aceptaAviso: true });
-  assert.equal(r.status, 422);
+test('RN-19: el registro de voluntariado pide CURP de una persona de 18 años o más, sin guardarla', { skip: omitir }, async () => {
+  const nav = navegador(base);
+  const datos = () => ({ nombre: 'Persona Prueba', correo: correoNuevo(), password: CLAVE, aceptaAviso: true });
+  const sin = await nav.pedir('POST', '/api/auth/registro', datos());
+  assert.equal(sin.status, 400);
+  assert.equal(sin.datos.code, 'CURP_INVALIDA');
+  const malDigito = (await curpFicticia()).slice(0, 17) + 'X';
+  assert.equal((await nav.pedir('POST', '/api/auth/registro', { ...datos(), curp: malDigito })).status, 400);
+  const menor = await nav.pedir('POST', '/api/auth/registro', { ...datos(), curp: await curpFicticia({ menor: true }) });
+  assert.equal(menor.status, 422);
+  assert.equal(menor.datos.code, 'MENOR_DE_EDAD');
+  const soloNombre = await nav.pedir('POST', '/api/auth/registro', { ...datos(), nombre: 'Persona', curp: await curpFicticia() });
+  assert.equal(soloNombre.status, 400, 'pide al menos un apellido');
+  // Con CURP válida se crea la cuenta; la CURP no aparece en ninguna columna, solo su huella.
+  const curp = await curpFicticia();
+  const d = datos();
+  assert.equal((await nav.pedir('POST', '/api/auth/registro', { ...d, curp: curp.toLowerCase() })).status, 201);
+  const fila = (await pool.query('SELECT row_to_json(u)::text AS todo, curp_huella FROM usuarios u WHERE correo=$1', [d.correo])).rows[0];
+  assert.match(fila.curp_huella, /^[0-9a-f]{64}$/);
+  assert.ok(!fila.todo.includes(curp), 'la CURP completa no se guarda');
+  // La misma CURP no puede abrir una segunda cuenta.
+  const otra = await nav.pedir('POST', '/api/auth/registro', { ...datos(), curp });
+  assert.equal(otra.status, 409);
+  assert.equal(otra.datos.code, 'CURP_REGISTRADA');
 });
 
 test('RNF-08: contraseñas nuevas de 15 caracteres; las anteriores siguen entrando', { skip: omitir }, async () => {
   const nav = navegador(base);
-  const corta = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona', correo: correoNuevo(), password: 'a'.repeat(14), mayorEdad: true, aceptaAviso: true });
+  const corta = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona Prueba', correo: correoNuevo(), password: 'a'.repeat(14), curp: await curpFicticia(), aceptaAviso: true });
   assert.equal(corta.status, 400);
-  const justa = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona', correo: correoNuevo(), password: 'a'.repeat(15), mayorEdad: true, aceptaAviso: true });
+  const justa = await nav.pedir('POST', '/api/auth/registro', { nombre: 'Persona Prueba', correo: correoNuevo(), password: 'a'.repeat(15), curp: await curpFicticia(), aceptaAviso: true });
   assert.equal(justa.status, 201);
   const antigua = await crearCuenta(pool, { roles: ['voluntario'], clave: 'Doce-12-ok!!' });
   assert.equal((await entrar(navegador(base), antigua)).status, 200);
@@ -187,8 +208,8 @@ test('RN-19: postularse sin aceptaciones responde 403; aceptar exige comprobar l
   const sin = await nav.pedir('POST', '/api/postulaciones', { jornadaId: String(j) });
   assert.equal(sin.status, 403);
   assert.equal(sin.datos.code, 'ACEPTACION_PENDIENTE');
-  assert.equal((await nav.pedir('POST', '/api/auth/aceptaciones', { aceptaAviso: true })).status, 422, 'falta declarar la edad');
-  assert.equal((await nav.pedir('POST', '/api/auth/aceptaciones', { aceptaAviso: true, mayorEdad: true })).status, 200);
+  assert.equal((await nav.pedir('POST', '/api/auth/aceptaciones', { aceptaAviso: true })).status, 400, 'falta la CURP');
+  assert.equal((await nav.pedir('POST', '/api/auth/aceptaciones', { aceptaAviso: true, curp: await curpFicticia() })).status, 200);
   const post = await nav.pedir('POST', '/api/postulaciones', { jornadaId: String(j) });
   assert.equal(post.status, 201);
   const repNav = navegador(base);

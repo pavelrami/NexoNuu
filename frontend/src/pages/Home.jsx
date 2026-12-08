@@ -117,7 +117,7 @@ export default function Home() {
     <section className="hero">
       <div className="container hero-grid">
         <div className="hero-content">
-          <span className="eyebrow hero-eyebrow"><span className="eyebrow-dot" /> Tecnología con propósito comunitario</span>
+          <span className="eyebrow hero-eyebrow"><span className="eyebrow-dot" /> Alfabetización en Oaxaca</span>
           <div className="hero-title-wrap">
             <h1 className="hero-title">Conectamos esfuerzos para apoyar la alfabetización en <em className="acento">Oaxaca.</em></h1>
             <svg className="hero-trazo" viewBox="0 0 220 18" aria-hidden="true" focusable="false"><path d="M4 12C50 4 120 4 216 10" /></svg>
@@ -241,7 +241,6 @@ export default function Home() {
     <section className="nexo">
       <div className="container">
         <div className="seccion-cabeza seccion-cabeza--centro">
-          <span className="kicker" data-reveal>Conectar · Coordinar</span>
           <h2 data-split>Dos lados, un mismo encuentro: la jornada.</h2>
           <p className="seccion-intro" data-reveal>Nexo Ñuu es una plataforma de vinculación. Las instituciones publican lo que necesitan; las personas voluntarias ofrecen lo que saben. La jornada es donde ambos se encuentran, siempre con consentimiento mutuo.</p>
         </div>
@@ -283,7 +282,6 @@ export default function Home() {
     <section className="programas" id="programas">
       <div className="container programas-grid">
         <div className="programas-cabeza">
-          <span className="kicker" data-reveal>Informar · Lo que ya existe</span>
           <h2 data-split>Programas públicos que ya trabajan por la alfabetización.</h2>
           <p className="aviso-convenio" data-reveal><Icon name="shield" size={18} /> Información pública citada como referencia. Nexo Ñuu no tiene convenio con estas instituciones.</p>
         </div>

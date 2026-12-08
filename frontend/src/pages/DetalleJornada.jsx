@@ -58,7 +58,6 @@ export default function DetalleJornada() {
       <div className="detalle-portada" data-rombo>
         <Portada seed={j.id} region={j.region || ''} />
       </div>
-      <span className="kicker" data-reveal>Informar · Detalles de la jornada</span>
       <h1 data-split>{j.titulo}</h1>
       <ul className="j-tags detalle-tags" data-reveal>
         <li className="tag"><Icon name="pin" size={14} />{j.comunidad}, {j.municipio}</li>

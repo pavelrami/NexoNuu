@@ -96,7 +96,6 @@ export default function Jornadas() {
     <section className="page-hero">
       <Topo className="page-hero-topo" seed={3} centros={[[0.85, 0.2, 7]]} />
       <div className="container">
-        <span className="kicker" data-reveal>Módulos Informar · Conectar</span>
         <h1 data-split>Jornadas y oportunidades de participación</h1>
         <p className="page-intro" data-reveal>Explora jornadas de alfabetización publicadas por instituciones verificadas en Oaxaca.</p>
         <div className="tabs-rapidas" role="group" aria-label="Vistas rápidas" data-reveal>
