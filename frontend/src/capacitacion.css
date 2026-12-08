@@ -10,6 +10,7 @@
 /* Recurso de la biblioteca */
 .recurso{display:grid;gap:10px}
 .recurso-meta{margin:0;font-size:.84rem;color:var(--tinta-3)}
+.recurso-fuente{margin:0 0 14px}
 .recurso-cuerpo{margin:0 0 12px;white-space:pre-line;line-height:1.6}
 
 /* Pasos de una capacitación (voluntariado) */

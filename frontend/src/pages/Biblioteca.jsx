@@ -5,6 +5,7 @@ import { Icon } from '../components/Icons.jsx';
 import Nuu from '../components/Nuu.jsx';
 import { Topo } from '../components/Adornos.jsx';
 import VideoYoutube from '../components/VideoYoutube.jsx';
+import EnlaceFuente from '../components/EnlaceFuente.jsx';
 import { useMotion } from '../motion/useMotion.js';
 import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import '../capacitacion.css';
@@ -74,6 +75,7 @@ export function RecursoBiblioteca() {
       <VideoYoutube id={c.youtubeId} titulo={c.titulo} />
       <h2>Resumen</h2>
       <p className="recurso-cuerpo">{c.cuerpo}</p>
+      <EnlaceFuente url={c.fuenteUrl} />
     </article>}
   </section>;
 }

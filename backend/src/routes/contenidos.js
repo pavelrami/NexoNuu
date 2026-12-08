@@ -9,7 +9,7 @@ router.use((_req, res, next) => {
   next();
 });
 
-const CAMPOS = `c.id, c.titulo, c.cuerpo, c.autor, c.youtube_id AS "youtubeId", c.revisado_en AS "revisadoEn", i.nombre AS institucion`;
+const CAMPOS = `c.id, c.titulo, c.cuerpo, c.autor, c.youtube_id AS "youtubeId", c.fuente_url AS "fuenteUrl", c.revisado_en AS "revisadoEn", i.nombre AS institucion`;
 const PUBLICO = `FROM contenidos c LEFT JOIN instituciones i ON i.id=c.institucion_id WHERE c.estado='aprobado' AND c.visibilidad='publica'`;
 
 router.get('/', async (_req, res) => {

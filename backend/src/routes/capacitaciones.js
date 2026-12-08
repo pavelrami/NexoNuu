@@ -21,6 +21,7 @@ const VISIBLE = `k.activa AND i.estado_verificacion='verificada'`;
 const pasosDe = (capacitacionId, usuarioId) => pool.query(`SELECT p.id, p.orden, c.estado,
     CASE WHEN c.estado='aprobado' THEN c.titulo END AS titulo, CASE WHEN c.estado='aprobado' THEN c.cuerpo END AS cuerpo,
     CASE WHEN c.estado='aprobado' THEN c.autor END AS autor, CASE WHEN c.estado='aprobado' THEN c.youtube_id END AS "youtubeId",
+    CASE WHEN c.estado='aprobado' THEN c.fuente_url END AS "fuenteUrl",
     EXISTS (SELECT 1 FROM capacitacion_progreso g WHERE g.paso_id=p.id AND g.usuario_id=$2) AS visto
   FROM capacitacion_pasos p JOIN contenidos c ON c.id=p.contenido_id
   WHERE p.capacitacion_id=$1 AND c.estado IN ('aprobado','retirado') ORDER BY p.orden`, [capacitacionId, usuarioId]).then((r) => r.rows);

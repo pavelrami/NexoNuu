@@ -10,6 +10,9 @@ import { TIPO, REQUISITOS, COMPROMISO, dia } from '../utils/circulos.js';
 import '../detalle-jornada.css';
 import '../circulos.css';
 
+// Fecha de hoy en Oaxaca (AAAA-MM-DD) para distinguir una etapa terminada de una que solo cerró sus postulaciones.
+const hoyOaxaca = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+
 // Detalle público de un círculo: horario, etapas con vacantes, lengua, requisitos, apoyo y tasa municipal.
 // Sin datos personales: de cada etapa solo se dice cuántas vacantes quedan.
 export default function DetalleCirculo() {
@@ -65,7 +68,7 @@ export default function DetalleCirculo() {
               <strong>Etapa {e.orden}: {e.modulo}</strong>
               <span>{dia(e.inicio)} – {dia(e.fin)}</span>
             </div>
-            <p>{!e.abierta ? 'Esta etapa ya terminó.' : e.libres > 0 ? `Busca ${e.libres} ${e.libres === 1 ? 'persona asesora' : 'personas asesoras'}.` : 'Ya tiene a sus personas asesoras.'}</p>
+            <p>{!e.abierta ? (String(e.fin).slice(0, 10) < hoyOaxaca() ? 'Esta etapa ya terminó.' : 'Esta etapa ya no recibe postulaciones.') : e.libres > 0 ? `Busca ${e.libres} ${e.libres === 1 ? 'persona asesora' : 'personas asesoras'}.` : 'Ya tiene a sus personas asesoras.'}</p>
             {e.abierta && e.libres > 0 && (
               !user ? <Link className="btn btn-primary btn-sm" to="/iniciar-sesion">Iniciar sesión para postularme</Link>
                 : !esVoluntario ? <p className="auth-muted">Para postularte necesitas una cuenta de voluntariado.</p>

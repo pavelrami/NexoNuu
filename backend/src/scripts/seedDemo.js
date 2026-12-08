@@ -206,12 +206,24 @@ try {
   }
 
   // 5b. Versión 2 (Incremento G): un círculo de estudio EN ESPAÑOL, en curso, con una vacante libre.
+  //     Las etapas siguen el nivel de alfabetización del INEA: «La palabra», y después «Para empezar» y
+  //     «Matemáticas para empezar» (INEA, Cuaderno para la Formación Inicial, 2024, pp. 14-16).
   //     La cuenta voluntaria es asesora activa de la etapa 1 (requisitos y 24 h de formación confirmados).
   //     No se crea un círculo bilingüe: todavía no hay variantes del INALI verificadas [completar].
   let circuloCreado = false;
   if ((await client.query("SELECT to_regclass('public.circulos') AS t")).rows[0].t) {
-    const titulo = 'Círculo de estudio de demostración en Coatecas Altas';
-    let circulo = (await client.query('SELECT id FROM circulos WHERE institucion_id=$1 AND titulo=$2', [inst.id, titulo])).rows[0];
+    const titulo = 'Alfabetización en español para personas adultas · Coatecas Altas';
+    const tituloAnterior = 'Círculo de estudio de demostración en Coatecas Altas';
+    const descripcion = [
+      'Grupo de personas adultas que quieren aprender a leer, escribir y hacer cuentas básicas en español. Nos reunimos dos tardes por semana en la cabecera municipal.',
+      'Etapa 1 · Módulo «La palabra» (INEA): se aprende con palabras de la vida diaria como pala, piñata, familia, casa, vacuna, mercado y tortilla. Cada sesión parte de una imagen y una conversación, separa la palabra en sílabas y forma palabras nuevas.',
+      'Etapa 2 · Módulos «Para empezar» y «Matemáticas para empezar» (INEA): se refuerza la lectura, la escritura y el cálculo para usarlos en casa, en el trabajo y en la comunidad.',
+      'Al acreditar los módulos de alfabetización, cada persona puede pedir su constancia al IEEA Oaxaca.',
+    ].join('\n\n');
+    const motivo = 'La comunidad pidió el grupo directamente a la institución, sin pasar por una jornada.';
+    const apoyo = 'Transporte desde la ciudad de Oaxaca hasta la cabecera municipal los días de sesión.';
+    let circulo = (await client.query('SELECT id FROM circulos WHERE institucion_id=$1 AND titulo IN ($2,$3) ORDER BY id LIMIT 1',
+      [inst.id, titulo, tituloAnterior])).rows[0];
     if (!circulo) {
       const comunidadId = await cabecera('Coatecas Altas');
       if (!comunidadId) throw new Error('Falta la comunidad «Coatecas Altas»: aplica la migración 011.');
@@ -219,16 +231,21 @@ try {
       circulo = (await client.query(`INSERT INTO circulos (institucion_id, comunidad_id, motivo_sin_jornada, creado_por, titulo, descripcion, tipo,
           inicio, fin, horario, horas_semana, apoyo_ofrecido, apoyo_detalle, estado, es_demo)
         SELECT $1,$2,$3,$4,$5,$6,'espanol', d, (d + INTERVAL '9 months')::date, 'Martes y jueves de 17:00 a 19:00', 4, TRUE,
-          'Transporte desde la cabecera municipal (dato ficticio)', 'en_curso', TRUE
+          $7, 'en_curso', TRUE
         FROM (SELECT ((now() AT TIME ZONE 'America/Mexico_City')::date - 30) AS d) hoy RETURNING id, inicio::text`,
-      [inst.id, comunidadId, 'Círculo de demostración: la comunidad pidió el grupo directamente a la institución (dato ficticio).',
-        ids.institucion, titulo, `Grupo de personas adultas que aprenden a leer y escribir en español, dos tardes por semana.\n\nCírculo de demostración: no es una convocatoria real.`])).rows[0];
+      [inst.id, comunidadId, motivo, ids.institucion, titulo, descripcion, apoyo])).rows[0];
       // Dos etapas de hasta 4 meses (RN-18), seguidas y dentro del círculo.
       await client.query(`INSERT INTO circulo_etapas (circulo_id, tipo, orden, modulo, inicio, fin, vacantes) VALUES
-        ($1,'espanol',1,'Módulo 1: La palabra', $2::date, ($2::date + INTERVAL '4 months')::date, 2),
-        ($1,'espanol',2,'Módulo 2: Para empezar', ($2::date + INTERVAL '4 months')::date + 1, ($2::date + INTERVAL '8 months')::date, 2)`,
+        ($1,'espanol',1,'La palabra', $2::date, ($2::date + INTERVAL '4 months')::date, 2),
+        ($1,'espanol',2,'Para empezar y Matemáticas para empezar', ($2::date + INTERVAL '4 months')::date + 1, ($2::date + INTERVAL '8 months')::date, 2)`,
       [circulo.id, circulo.inicio]);
       circuloCreado = true;
+    } else {
+      // Bases creadas con una versión anterior de este script: se actualizan los textos, no las fechas ni las postulaciones.
+      await client.query(`UPDATE circulos SET titulo=$2, descripcion=$3, motivo_sin_jornada=$4, apoyo_detalle=$5 WHERE id=$1`,
+        [circulo.id, titulo, descripcion, motivo, apoyo]);
+      await client.query(`UPDATE circulo_etapas SET modulo = CASE orden WHEN 1 THEN 'La palabra' WHEN 2 THEN 'Para empezar y Matemáticas para empezar' ELSE modulo END
+        WHERE circulo_id=$1`, [circulo.id]);
     }
     const etapa1 = (await client.query('SELECT id FROM circulo_etapas WHERE circulo_id=$1 AND orden=1', [circulo.id])).rows[0];
     await client.query(`INSERT INTO postulaciones_asesor (etapa_id, voluntario_id, estado, requisitos_confirmados_por, requisitos_confirmados_en,
@@ -238,26 +255,63 @@ try {
     console.log('AVISO: falta la migración 012 (círculos de estudio): no se creó el círculo de demostración.');
   }
 
-  // 5c. Versión 2 (Incremento H): un recurso aprobado y público (solo texto: no se inventa ningún video),
-  //     otro en revisión para mostrar la bandeja de /revision y una capacitación activa con el primero.
-  const contenido = async (titulo, cuerpo, estado) => {
+  // 5c. Versión 2 (Incremento H): materiales REALES y públicos para la biblioteca y la capacitación.
+  //     Cada enlace se comprobó el 8 de diciembre de 2026 (los videos con el servicio oEmbed de YouTube).
+  //     Los resúmenes están escritos con nuestras palabras a partir del Cuaderno para la Formación Inicial del INEA.
+  const VERIFICADO = '2026-12-08';
+  const CUADERNO = 'https://www.ivea.gob.mx/wp-content/uploads/2025/01/10_Cuaderno_Formacion_Inicial_v24.pdf';
+  const contenido = async ({ titulo, cuerpo, autor, youtube = null, fuente = null }, estado = 'aprobado') => {
     const previo = (await client.query('SELECT id FROM contenidos WHERE institucion_id=$1 AND titulo=$2', [inst.id, titulo])).rows[0];
     if (previo) return previo.id;
-    return (await client.query(`INSERT INTO contenidos (creado_por, titulo, cuerpo, autor, estado, visibilidad, institucion_id, revisado_por, revisado_en)
-      VALUES ($1,$2,$3,'Equipo de demostración de Nexo Ñuu (contenido ficticio)',$4,$5,$6,$7,$8) RETURNING id`,
-    [ids.institucion, titulo, cuerpo, estado, estado === 'aprobado' ? 'publica' : 'institucional', inst.id,
+    return (await client.query(`INSERT INTO contenidos (creado_por, titulo, cuerpo, autor, youtube_id, fuente_url, fecha_verificacion, estado, visibilidad,
+        institucion_id, revisado_por, revisado_en)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [ids.institucion, titulo, cuerpo, autor, youtube, fuente, VERIFICADO, estado, estado === 'aprobado' ? 'publica' : 'institucional', inst.id,
       estado === 'aprobado' ? ids.revisor : null, estado === 'aprobado' ? new Date() : null])).rows[0].id;
   };
-  const guia = await contenido('Guía breve para acompañar a una persona adulta (demostración)',
-    'Material de demostración. Antes de cada sesión, pregunta qué quiere aprender la persona y parte de lo que ya sabe. Usa palabras de su vida diaria, avanza a su ritmo y celebra cada logro. Este texto es ficticio: sirve para mostrar cómo se ve un recurso aprobado en la biblioteca.', 'aprobado');
-  await contenido('Material en revisión (demostración)',
-    'Material de demostración que todavía no se aprueba: aparece en la bandeja de la persona revisora para mostrar la lista de comprobación.', 'en_revision');
-  const tituloCap = 'Capacitación de bienvenida para personas asesoras (demostración)';
+  const MATERIALES = [
+    { titulo: 'Qué hace una persona asesora educativa del INEA',
+      autor: 'INEA Nacional (canal oficial de YouTube)', youtube: 'C74pN5DN0UU',
+      cuerpo: 'Video corto del INEA que invita a sumarse como persona asesora educativa.\n\nUna persona asesora acompaña a jóvenes y adultos que estudian alfabetización, primaria o secundaria en un círculo de estudio. No es una maestra frente a un grupo: guía, escucha y ayuda a que cada persona avance a su ritmo con sus módulos.' },
+    { titulo: 'Cómo se trabaja una sesión: la metodología PIDA+Experiencia',
+      autor: 'INEA · Cuaderno para la Formación Inicial (2024), tema 1.4', fuente: CUADERNO,
+      cuerpo: 'El INEA propone cinco momentos para cada sesión del círculo de estudio:\n\n1. Problematización: empieza preguntando qué saben del tema y qué les falta aprender.\n2. Indagación: revisan el tema en su material y buscan más información, también con su familia o su comunidad.\n3. Diálogos: todas las personas participan con respeto y aportan desde su experiencia.\n4. Aprendizaje logrado: al cerrar, cada quien dice qué aprendió y cómo lo usará en su vida diaria.\n5. +Experiencia: llevan lo aprendido a un proyecto en su comunidad y lo comparten en el círculo.' },
+    { titulo: 'La palabra generadora: los siete pasos para aprender a leer y escribir',
+      autor: 'INEA · Cuaderno para la Formación Inicial (2024), tema 1.3', fuente: CUADERNO,
+      cuerpo: 'El módulo «La palabra» usa el método de la palabra generadora, ideado por Paulo Freire. Parte de lo que la persona ya sabe: muchas escriben su nombre, conocen letras o hacen cuentas mentales con precisión.\n\nPasos de cada palabra:\n1. Conversar sobre la imagen y lo que significa.\n2. Separar la palabra en sílabas y presentar sus familias silábicas.\n3. Formar palabras nuevas.\n4. Sumar elementos del lenguaje escrito.\n5. Escribir textos con sentido para la persona.\n6. Dejar y revisar tareas útiles.\n7. Reflexionar y evaluar el avance.\n\nEl módulo tiene tres fases. Fase 1: nombre propio, vocales y las palabras pala, piñata y familia. Fase 2: basura, medicina, casa, vacuna y cantina. Fase 3: mercado, trabajo, tortilla, leche, guitarra y México. Hay una evaluación al terminar las fases 1 y 2, y un examen final.' },
+    { titulo: 'Módulo «La palabra», unidad 1: las vocales (tutorial en video)',
+      autor: 'Creciendo Juntos Puebla (canal de YouTube; no es un canal oficial del INEA)', youtube: 'ucR1nBUT_Sk',
+      cuerpo: 'Tutorial que recorre la primera unidad del módulo «La palabra»: las vocales. Sirve para ver cómo se presentan las primeras letras a una persona adulta antes de trabajar con palabras completas.\n\nRevisa que el material coincida con la edición del módulo que usa tu círculo.' },
+    { titulo: 'Módulo «La palabra», unidad 2: PALA (tutorial en video)',
+      autor: 'Creciendo Juntos Puebla (canal de YouTube; no es un canal oficial del INEA)', youtube: 'IyzLvep8tyc',
+      cuerpo: 'Tutorial de la unidad en la que la persona aprende a leer y escribir la palabra PALA, la primera palabra generadora del módulo. Muestra cómo pasar de la imagen a las sílabas pa y la, y de ahí a palabras nuevas.\n\nRevisa que el material coincida con la edición del módulo que usa tu círculo.' },
+    { titulo: 'Módulo «La palabra»: cómo se trabaja la segunda fase (tutorial en video)',
+      autor: 'INEA Baja California (canal Inea Bc en YouTube)', youtube: 'ruV4kZh0im0',
+      cuerpo: 'Presentación y tutorial del Departamento de Servicios Educativos del INEA en Baja California sobre la segunda fase del módulo «La palabra», la de las palabras basura, medicina, casa, vacuna y cantina.' },
+    { titulo: 'Cuaderno para la Formación Inicial del INEA (documento completo)',
+      autor: 'Instituto Nacional para la Educación de los Adultos (INEA), 2024', fuente: CUADERNO,
+      cuerpo: 'Documento oficial que prepara a quienes quieren ser figuras educativas del INEA. Explica qué es el INEA y su oferta (alfabetización, primaria y secundaria), los módulos de alfabetización «La palabra», «Para empezar» y «Matemáticas para empezar», la metodología PIDA+Experiencia, las reglas de operación y las funciones de cada figura educativa.\n\nDato útil: en alfabetización, la persona asesora acompaña al círculo de estudio por lo menos 4 horas a la semana.' },
+  ];
+  const pasosIds = [];
+  for (const m of MATERIALES) pasosIds.push(await contenido(m));
+  // Un material real que todavía espera revisión, para que la bandeja de /revision tenga trabajo.
+  await contenido({ titulo: 'Actualización del MEVyT: cómo está organizado el modelo educativo del INEA',
+    autor: 'Instituto Nacional para la Educación de los Adultos (INEA), documento publicado en gob.mx',
+    fuente: 'https://www.gob.mx/cms/uploads/attachment/file/123527/Actualizacion_del_MEVyT.pdf',
+    cuerpo: 'Documento del INEA sobre la actualización del Modelo Educación para la Vida y el Trabajo (MEVyT), el modelo con el que se organizan los módulos de alfabetización, primaria y secundaria. Falta que la persona revisora confirme que es adecuado para la biblioteca pública.' }, 'en_revision');
+  // Los materiales y la capacitación ficticios de versiones anteriores de este script se retiran (no se borran).
+  await client.query(`UPDATE contenidos SET estado='retirado', comentario_revision='Material de prueba sustituido por materiales reales del INEA.'
+    WHERE institucion_id=$1 AND titulo IN ('Guía breve para acompañar a una persona adulta (demostración)','Material en revisión (demostración)')
+      AND estado IN ('aprobado','en_revision')`, [inst.id]);
+  await client.query(`UPDATE capacitaciones SET activa=FALSE WHERE institucion_id=$1 AND titulo='Capacitación de bienvenida para personas asesoras (demostración)'`, [inst.id]);
+  const tituloCap = 'Primeros pasos como persona asesora de alfabetización';
   let cap = (await client.query('SELECT id FROM capacitaciones WHERE institucion_id=$1 AND titulo=$2', [inst.id, tituloCap])).rows[0];
   if (!cap) {
     cap = (await client.query(`INSERT INTO capacitaciones (institucion_id, titulo, descripcion, activa) VALUES ($1,$2,$3,TRUE) RETURNING id`,
-      [inst.id, tituloCap, 'Orienta a quien empieza como persona asesora. No sustituye la formación inicial ni genera constancia.'])).rows[0];
-    await client.query('INSERT INTO capacitacion_pasos (capacitacion_id, contenido_id, orden) VALUES ($1,$2,1)', [cap.id, guia]);
+      [inst.id, tituloCap, 'Siete pasos con materiales públicos del INEA: qué hace una persona asesora, cómo se lleva una sesión, cómo se enseña con la palabra generadora y tres videos del módulo «La palabra». Al final está el cuaderno oficial completo. No sustituye la formación inicial ni genera constancia.'])).rows[0];
+    for (const [i, contenidoId] of pasosIds.entries()) {
+      await client.query('INSERT INTO capacitacion_pasos (capacitacion_id, contenido_id, orden) VALUES ($1,$2,$3)', [cap.id, contenidoId, i + 1]);
+    }
   }
 
   // 6. Solo con --retirar-demo-v1: cancela las jornadas de demostracion de la version 1 de la institucion
