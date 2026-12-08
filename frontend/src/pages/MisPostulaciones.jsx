@@ -7,8 +7,14 @@ import { Icon } from '../components/Icons.jsx';
 import { entradaPanel } from '../components/panel/PanelLayout.jsx';
 import { PanelCabeza, Tarjeta, Filtros, EstadoPostulacion, Chip, Vacio, Mensajes, fechaCorta, hora } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
+import { esVigente, SITUACION } from '../utils/postulaciones.js';
 
-const GRUPOS = { activas: ['pendiente', 'aceptada'], pendiente: ['pendiente'], aceptada: ['aceptada'], cerradas: ['rechazada', 'retirada'] };
+// «En revisión» y «Aceptadas» solo cuentan jornadas vigentes; una jornada cancelada o pasada va a «Cerradas».
+const GRUPOS = {
+  pendiente: (p) => p.estado === 'pendiente' && esVigente(p),
+  aceptada: (p) => p.estado === 'aceptada' && esVigente(p),
+  cerradas: (p) => ['rechazada', 'retirada'].includes(p.estado) || !esVigente(p),
+};
 
 export default function MisPostulaciones() {
   const { postulaciones, recargar } = useOutletContext();
@@ -46,8 +52,8 @@ export default function MisPostulaciones() {
   }
 
   const filas = postulaciones.filas;
-  const cuenta = (g) => filas.filter((p) => GRUPOS[g].includes(p.estado)).length;
-  const visibles = filtro === 'todas' ? filas : filas.filter((p) => GRUPOS[filtro].includes(p.estado));
+  const cuenta = (g) => filas.filter(GRUPOS[g]).length;
+  const visibles = filtro === 'todas' ? filas : filas.filter(GRUPOS[filtro]);
 
   return <div ref={ref}>
     <PanelCabeza kicker="Conectar · Mi participación" titulo="Mis postulaciones"
@@ -100,10 +106,11 @@ export default function MisPostulaciones() {
               </td>
             <td data-label="Institución">{nombreInstitucion(p.institucion)}</td>
             <td data-label="Fecha" className="p-num">{fechaCorta(p.inicio)}<small>{hora(p.inicio)}</small></td>
-            <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} /></span></td>
+            <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} />
+              {SITUACION[p.situacion] && <Chip tono={SITUACION[p.situacion][1]}>{SITUACION[p.situacion][0]}</Chip>}</span></td>
             <td className="p-celda-accion"><span className="p-acciones" style={{ justifyContent: 'flex-end' }}>
-              <Link className="btn btn-outline btn-sm" to={`/jornadas/${p.jornadaId}`}>Ver jornada</Link>
-              {p.estado === 'pendiente' && <button type="button" className="btn btn-outline btn-sm btn-peligro" disabled={trabajando !== null} onClick={() => retirar(p.id)}>
+              {esVigente(p) && <Link className="btn btn-outline btn-sm" to={`/jornadas/${p.jornadaId}`}>Ver jornada</Link>}
+              {p.estado === 'pendiente' && esVigente(p) && <button type="button" className="btn btn-outline btn-sm btn-peligro" disabled={trabajando !== null} onClick={() => retirar(p.id)}>
                 {trabajando === p.id ? 'Retirando…' : 'Retirar'}</button>}
             </span></td>
           </tr>)}</tbody>

@@ -6,6 +6,7 @@ import { Icon } from '../Icons.jsx';
 import PanelLayout from './PanelLayout.jsx';
 import { primerNombre } from './piezas.jsx';
 import { navAdmin, navInstitucion, navVoluntariado, panelDe, rolPrincipal } from './navegacion.js';
+import { esVigente } from '../../utils/postulaciones.js';
 
 const SECCION = { '/mi-espacio': 'Inicio', '/mis-postulaciones': 'Mis postulaciones', '/mi-perfil-voluntario': 'Mi perfil', '/mi-capacitacion': 'Mi capacitación', '/mis-evaluaciones': 'Mis evaluaciones' };
 const AREA = { voluntario: 'Mi espacio', institucion: 'Área institucional', admin: 'Administración' };
@@ -29,7 +30,7 @@ export default function CuentaShell() {
   }, [esVoluntario]);
   useEffect(() => { recargar(); }, [recargar]);
 
-  const pendientes = post.filas.filter((p) => p.estado === 'pendiente').length;
+  const pendientes = post.filas.filter((p) => p.estado === 'pendiente' && esVigente(p)).length;
   const seccion = SECCION[pathname] || 'Inicio';
   const comun = { titulo: `Hola, ${primerNombre(user?.nombre)}`, migas: [AREA[rol] || 'Mi cuenta', seccion] };
 

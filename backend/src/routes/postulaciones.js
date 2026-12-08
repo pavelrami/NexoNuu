@@ -4,6 +4,7 @@ import { exigirSesion } from './sesion.js';
 import { limitRequests, sameOriginWrite } from '../lib/limits.js';
 import { allowDemo, canApplyToJornada, telefonoObligatorio, validId } from '../lib/postulacionesRules.js';
 import { aceptacionesPendientes } from '../lib/aceptaciones.js';
+import { situacionJornada } from '../lib/jornadaLifecycle.js';
 
 const router = Router();
 router.use((_req, res, next) => {
@@ -22,12 +23,18 @@ router.get('/mias', async (req,res) => {
       SELECT p.id, p.jornada_id AS "jornadaId", p.estado, p.creada_en AS "creadaEn",
              p.actualizada_en AS "actualizadaEn", j.titulo, j.inicio, j.fin,
              j.es_demo AS "esDemo", i.nombre AS institucion,
-             c.nombre AS comunidad, c.municipio
+             c.nombre AS comunidad, c.municipio,
+             j.estado AS "estadoJornada", (i.estado_verificacion='verificada') AS verificada
       FROM postulaciones p JOIN jornadas j ON j.id=p.jornada_id
       JOIN instituciones i ON i.id=j.institucion_id
       JOIN comunidades c ON c.id=j.comunidad_id
       WHERE p.voluntario_id=$1 ORDER BY p.creada_en DESC, p.id DESC LIMIT 100`, [req.voluntario.id]);
-    res.json({ postulaciones:result.rows });
+    // Misma regla que la lista pública: el panel solo trata como vigente lo que cualquier visitante ve.
+    const ahora = Date.now();
+    const postulaciones = result.rows.map(({ verificada, ...p }) => ({
+      ...p, situacion: situacionJornada({ estado: p.estadoJornada, verificada, inicio: p.inicio, fin: p.fin }, ahora),
+    }));
+    res.json({ postulaciones });
   } catch (error) {
     console.error('Error consultar postulaciones:', error.code || error.message);
     res.status(500).json({code:'POSTULACIONES_FALLIDAS',message:'No se pudieron consultar las solicitudes.'});

@@ -21,7 +21,7 @@ const capacidades = [
   ['users', 'Revisar postulaciones', 'Aceptar o rechazar cada solicitud de voluntariado.'],
   ['lock', 'Cerrar, cancelar o finalizar', 'Cada cambio de estado exige un motivo y queda en el historial.'],
   ['follow', 'Registrar seguimiento', 'Notas de coordinación y personas confirmadas, sin datos de aprendizaje.'],
-  ['shield', 'Permisos en el servidor', 'Cada operación se valida en la API, no solo en los botones.'],
+  ['shield', 'Cada quien ve lo suyo', 'Una institución solo puede cambiar sus propias jornadas y revisar a quienes se postulan a ellas.'],
 ];
 
 const proceso = [

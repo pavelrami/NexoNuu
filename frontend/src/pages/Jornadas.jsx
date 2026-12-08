@@ -123,7 +123,7 @@ export default function Jornadas() {
           {estado.fase === 'loading' && <div className="j-grid j-grid--2" aria-hidden="true">{[0, 1].map((i) => <div key={i} className="j-esqueleto" />)}</div>}
           {estado.fase === 'error' && <div className="notice notice-warning" role="alert">
             <strong>No se pudieron consultar las jornadas.</strong><p>{estado.error}</p>
-            <small>Comprueba que el servidor de la API esté en marcha y PostgreSQL conectado.</small>
+            <small>Intenta de nuevo en unos minutos.</small>
           </div>}
           {estado.fase === 'done' && estado.items.length === 0 && <div className="vacio" data-reveal>
             <Nuu className="vacio-nuu" />

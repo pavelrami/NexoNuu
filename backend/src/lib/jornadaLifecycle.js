@@ -40,3 +40,22 @@ export function evaluateLifecycle({ jornada, accion, pendientes, aceptadas, now 
   }
   return { ok: true, estado, postulacionesHabilitadas: false };
 }
+
+/**
+ * Situación de una jornada vista desde «Mis postulaciones».
+ * Usa la misma condición que la lista pública (publicada, institución verificada y fecha futura),
+ * para que el voluntariado no vea como vigente una jornada que el público ya no ve.
+ *   proxima    → la ve cualquier visitante
+ *   en_curso   → ya empezó y aún no termina
+ *   cancelada  → la institución la canceló
+ *   terminada  → ya pasó, se cerró o se finalizó
+ *   no_disponible → la institución ya no está verificada
+ */
+export function situacionJornada({ estado, verificada, inicio, fin }, ahora = Date.now()) {
+  if (estado === 'cancelada') return 'cancelada';
+  if (!verificada) return 'no_disponible';
+  if (estado !== 'publicada') return 'terminada';
+  if (new Date(inicio).getTime() >= ahora) return 'proxima';
+  if (new Date(fin).getTime() >= ahora) return 'en_curso';
+  return 'terminada';
+}

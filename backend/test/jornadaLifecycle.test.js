@@ -39,3 +39,15 @@ test('edicion solo de borradores futuros', () => {
   const valid = validateDraftEdit({ titulo: 'Jornada DEMO educacion', descripcion: 'Descripcion suficientemente extensa para las pruebas de plataforma.', comunidadId: '3', cupo: 20, inicio: future, fin: '2099-10-02T10:00:00Z' });
   assert.equal(valid.ok, true);
 });
+
+test('situacionJornada: solo es próxima lo que también ve el público', async () => {
+  const { situacionJornada } = await import('../src/lib/jornadaLifecycle.js');
+  const ahora = Date.parse('2026-12-08T12:00:00Z');
+  const base = { estado: 'publicada', verificada: true, inicio: '2026-12-17T15:00:00Z', fin: '2026-12-19T23:00:00Z' };
+  assert.equal(situacionJornada(base, ahora), 'proxima');
+  assert.equal(situacionJornada({ ...base, estado: 'cancelada' }, ahora), 'cancelada');
+  assert.equal(situacionJornada({ ...base, verificada: false }, ahora), 'no_disponible');
+  assert.equal(situacionJornada({ ...base, inicio: '2026-12-07T15:00:00Z' }, ahora), 'en_curso');
+  assert.equal(situacionJornada({ ...base, inicio: '2026-11-27T15:00:00Z', fin: '2026-11-27T20:00:00Z' }, ahora), 'terminada');
+  assert.equal(situacionJornada({ ...base, estado: 'finalizada' }, ahora), 'terminada');
+});

@@ -9,6 +9,7 @@ import MapaAlfabetizacion from '../components/panel/MapaAlfabetizacion.jsx';
 import { entradaPanel } from '../components/panel/PanelLayout.jsx';
 import { Kpi, Tarjeta, Chip, EstadoPostulacion, Vacio, diaCorto, fechaCorta, fechaHora, hora, plural } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
+import { esVigente } from '../utils/postulaciones.js';
 
 const ZONA = 'America/Mexico_City';
 const DISP = { entre_semana: 'Entre semana', fin_semana: 'Fines de semana', variable: 'Variable' };
@@ -43,7 +44,8 @@ export default function MiEspacio() {
 
   // ---- Datos derivados (todo sale de la API) ----
   const filas = postulaciones.filas;
-  const activas = filas.filter((p) => ACTIVAS.includes(p.estado)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
+  // Solo jornadas vigentes: las mismas que ve cualquier visitante en /jornadas (o que suceden hoy).
+  const activas = filas.filter((p) => ACTIVAS.includes(p.estado) && esVigente(p)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
   const aceptadas = activas.filter((p) => p.estado === 'aceptada').length;
   const pendientes = activas.length - aceptadas;
   const ahora = Date.now();

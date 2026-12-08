@@ -4,14 +4,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   getAdminResumen, getAdminInstitutions, decideInstitution, decideRepresentative, revokeInstitution,
-  getAdminUsuarios, setAdminUsuarioEstado, setAdminUsuarioAdmin, setAdminUsuarioRevisor, getAdminJornadas, cancelAdminJornada, getProveedores,
+  getAdminUsuarios, setAdminUsuarioEstado, setAdminUsuarioAdmin, setAdminUsuarioRevisor, getAdminJornadas, cancelAdminJornada,
 } from '../api.js';
 import { Icon } from '../components/Icons.jsx';
 import AccionConMotivo from '../components/AccionConMotivo.jsx';
 import PanelLayout, { entradaPanel } from '../components/panel/PanelLayout.jsx';
 import { claveRegion, RegionChips } from '../components/panel/MapaOaxaca.jsx';
 import { LineaAcumulada, MedioAnillo } from '../components/panel/graficas.jsx';
-import { REGIONES } from '../data/fuentes.js';
 import { Kpi, Tarjeta, Chip, EstadoJornada, Vacio, Mensajes, PanelCabeza, Filtros, Avatar,
   fechaCorta, fechaMedia, hora, haceCuanto, plural, porMes, acumulado, acumuladoDesde, primerNombre } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
@@ -28,7 +27,6 @@ function Estado({ value }) { const [t, tono] = ESTADOS[value] || [value, 'neutro
 const VISTAS = { resumen: 'Panel central', solicitudes: 'Validaciones', instituciones: 'Instituciones verificadas', usuarios: 'Usuarios y voluntariado', jornadas: 'Gestión de jornadas' };
 const ZONA = 'America/Mexico_City';
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-const nombreRegion = (k) => REGIONES.find((r) => r.clave === k)?.nombre || '';
 // Año y mes (0-11) de una fecha en la hora de Oaxaca.
 function anioMes(v) { const [a, m] = new Date(v).toLocaleDateString('en-CA', { timeZone: ZONA }).split('-'); return [Number(a), Number(m) - 1]; }
 const normal = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -56,35 +54,20 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   const [filtroI, setFiltroI] = useState('todas');
   const [filtroJ, setFiltroJ] = useState('todas');
   const [region, setRegion] = useState('');
-  const [regionG, setRegionG] = useState('');
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
-  const [salud, setSalud] = useState({ cargando: true, api: '', db: '', ms: null, cuando: null });
-  const [prov, setProv] = useState(null);
   const ref = useRef(null);
 
   const cargar = useCallback(async () => {
     const [r, i, u, j] = await Promise.all([getAdminResumen(), getAdminInstitutions(), getAdminUsuarios(), getAdminJornadas()]);
     setResumen(r.resumen); setInstituciones(i.instituciones || []); setUsuarios(u.usuarios || []); setJornadas(j.jornadas || []);
   }, []);
-  // Estado real del servidor: la API responde y consulta PostgreSQL (/api/health). Se mide el tiempo de respuesta.
-  const comprobar = useCallback(async () => {
-    setSalud((x) => ({ ...x, cargando: true }));
-    const t0 = performance.now();
-    try {
-      const r = await fetch('/api/health', { cache: 'no-store' });
-      const d = await r.json();
-      setSalud({ cargando: false, api: d.api, db: d.database, ms: Math.round(performance.now() - t0), cuando: new Date() });
-    } catch { setSalud({ cargando: false, api: 'no_disponible', db: 'desconocida', ms: null, cuando: new Date() }); }
-  }, []);
   useEffect(() => {
     let activo = true;
     cargar().catch((e) => activo && setError(e.message)).finally(() => activo && setCargando(false));
-    comprobar();
-    getProveedores().then((p) => activo && setProv(p)).catch(() => {});
     return () => { activo = false; };
-  }, [cargar, comprobar]);
+  }, [cargar]);
   useEffect(() => { setBuscar(buscarQ); }, [buscarQ]);
   useEffect(() => { scrollToTop(); }, [vista]);
   useMotion(ref, cargando ? null : entradaPanel, [cargando, vista]);
@@ -114,9 +97,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   // Avance del año: jornadas (sin canceladas) acumuladas por mes de inicio, en la hora de Oaxaca.
   const [anioMx, mesMx] = anioMes(new Date());
   const jornadasAnio = jornadas.filter((j) => j.estado !== 'cancelada' && anioMes(j.inicio)[0] === anioMx);
-  const porRegionAnio = {};
-  jornadasAnio.forEach((j) => { const k = claveRegion(j.region || ''); if (k) porRegionAnio[k] = (porRegionAnio[k] || 0) + 1; });
-  const enRegionG = regionG ? jornadasAnio.filter((j) => claveRegion(j.region || '') === regionG) : jornadasAnio;
+  const enRegionG = jornadasAnio;
   const puntosAnio = MESES.map((etiqueta, i) => ({ etiqueta, futuro: i > mesMx, valor: enRegionG.filter((j) => anioMes(j.inicio)[1] <= i).length }));
   const statsG = {
     aceptadas: enRegionG.reduce((n, j) => n + Number(j.aceptadas || 0), 0),
@@ -135,8 +116,6 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   const vinculos = { ok: usuarios.length < 200 && vols.length > 0, n: vols.filter((u) => Number(u.postulaciones) > 0).length };
   vinculos.pct = vols.length ? (vinculos.n / vols.length) * 100 : 0;
   const finSpark = jornadas.length ? new Date(Math.max(...jornadas.map((j) => new Date(j.inicio).getTime()))) : new Date();
-  const dbOk = salud.db === 'conectada';
-  const apiOk = salud.api === 'conectada';
   const contarI = (e) => instituciones.filter((i) => i.estado_verificacion === e).length;
   const institucionesVis = filtroI === 'todas' ? instituciones : instituciones.filter((i) => i.estado_verificacion === filtroI);
   const contarJ = (e) => jornadas.filter((j) => j.estado === e).length;
@@ -147,9 +126,6 @@ export default function AdminPanel({ inicial = 'resumen' }) {
     <span className="p-ident-logo p-ident-logo--admin" aria-hidden="true"><Icon name="shield" size={20} /></span>
     <span className="p-ident-txt"><strong>Administración general</strong><small><i className="p-punto" aria-hidden="true" /> Permisos de administración</small></span>
   </div>;
-  const estadoServidor = salud.cargando && !salud.cuando ? null
-    : <span className={`p-estado${apiOk && dbOk ? '' : ' p-estado--alerta'}`}><i className={`p-semaforo${apiOk && dbOk ? '' : ' p-semaforo--alerta'}`} aria-hidden="true" />
-      {apiOk && dbOk ? 'API y PostgreSQL conectados' : 'Revisa el servidor'}</span>;
   const mensajes = <Mensajes error={error} exito={exito} onCerrar={() => { setError(''); setExito(''); }} />;
 
   // ---- Vistas (se llaman como funciones para no desmontar formularios abiertos) ----
@@ -177,10 +153,8 @@ export default function AdminPanel({ inicial = 'resumen' }) {
       <div className="p-grid p-grid--admin">
         <Tarjeta titulo={`Avance de jornadas ${anioMx}`} icono="activity" className="p-card--grafica"
           sub="Jornadas acumuladas por mes de inicio. El tramo punteado son jornadas ya programadas.">
-          <Filtros etiqueta="Ver por región" valor={regionG} onCambio={setRegionG}
-            opciones={[['', 'Todo Oaxaca', jornadasAnio.length], ...REGIONES.filter((r) => porRegionAnio[r.clave]).map((r) => [r.clave, r.nombre, porRegionAnio[r.clave]])]} />
           {jornadasAnio.length === 0 ? <Vacio icono="calendar" titulo={`Sin jornadas en ${anioMx}`}>Cuando las instituciones registren jornadas, aquí verás su avance mes a mes.</Vacio>
-            : <LineaAcumulada puntos={puntosAnio} titulo={`Jornadas acumuladas en ${anioMx}${regionG ? `, ${nombreRegion(regionG)}` : ''}`} unidad="jornadas" />}
+            : <LineaAcumulada puntos={puntosAnio} titulo={`Jornadas acumuladas en ${anioMx}`} unidad="jornadas" />}
           <p className="p-grafica-pie">
             <span><i className="p-punto-v" aria-hidden="true" /> Voluntarios aceptados: <strong>{statsG.aceptadas}</strong></span>
             <span>Lugares ofrecidos: <strong>{statsG.cupo}</strong></span>
@@ -227,15 +201,6 @@ export default function AdminPanel({ inicial = 'resumen' }) {
             {nSolicitudes > 5 && <Link className="p-link" to="/admin?vista=solicitudes">Ver las {nSolicitudes} solicitudes <Icon name="arrow" size={14} /></Link>}
           </Tarjeta>
 
-          <Tarjeta titulo="Infraestructura y datos del sistema" icono="database"
-            accion={<button type="button" className="p-link" onClick={comprobar} disabled={salud.cargando}><Icon name="refresh" size={15} /> {salud.cargando ? 'Comprobando…' : 'Comprobar'}</button>}>
-            <ul className="p-infra">
-              <li><i className={`p-semaforo${dbOk ? '' : ' p-semaforo--alerta'}`} aria-hidden="true" /><span>Base de datos: <strong>PostgreSQL {dbOk ? 'conectada' : salud.db === 'sin_configurar' ? 'sin configurar' : 'sin conexión'}</strong></span></li>
-              <li><i className={`p-semaforo${apiOk ? '' : ' p-semaforo--alerta'}`} aria-hidden="true" /><span>API Nexo Ñuu: <strong>{apiOk ? 'activa' : 'no disponible'}</strong>{salud.ms != null ? ` · respondió en ${salud.ms} ms` : ''}</span></li>
-              <li><i className={`p-semaforo${prov?.correo === 'bandeja' ? '' : ' p-semaforo--aviso'}`} aria-hidden="true" /><span>Correo: <strong>{!prov ? '—' : prov.correo === 'bandeja' ? 'llega a la bandeja' : 'solo en la terminal'}</strong></span></li>
-            </ul>
-            {salud.cuando && <p className="p-nota">Comprobado a las {salud.cuando.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}.</p>}
-          </Tarjeta>
         </div>
       </div>
     </>;
@@ -423,11 +388,9 @@ export default function AdminPanel({ inicial = 'resumen' }) {
 
   return <PanelLayout rol="admin" nav={nav} identidad={identidad}
     titulo={`Hola, ${user?.nombre || ''}`} migas={['Administración', VISTAS[vista]]}
-    subtitulo={vista === 'resumen' ? `Administración general · Servidor: ${salud.cargando && !salud.cuando ? 'comprobando…' : apiOk && dbOk ? 'todo en línea' : 'revisa el estado'}` : undefined}
     cifras={resumen ? [{ etiqueta: 'Voluntariado', valor: resumen.voluntarios }, { etiqueta: 'Aceptados', valor: resumen.postulaciones_aceptadas }] : undefined}
     buscar={{ placeholder: 'Buscar usuarios…', onSubmit: (texto) => ir('usuarios', { buscar: texto }) }}
-    avisos={{ n: nSolicitudes, to: '/admin?vista=solicitudes', label: nSolicitudes ? `${nSolicitudes} solicitudes por revisar` : 'Sin solicitudes pendientes' }}
-    estado={vista === 'resumen' ? undefined : estadoServidor}>
+    avisos={{ n: nSolicitudes, to: '/admin?vista=solicitudes', label: nSolicitudes ? `${nSolicitudes} solicitudes por revisar` : 'Sin solicitudes pendientes' }}>
     <div ref={ref}>
       {vista === 'resumen' && <h1 className="sr-only">Panel de administración · Resumen global</h1>}
       {cargando ? <p className="p-cargando" role="status">Consultando información…</p>
