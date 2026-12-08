@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { exigirSesion } from './sesion.js';
-import { exigirInstitucion, municipioDeComunidad, hoyEnOaxaca } from './comun.js';
+import { exigirInstitucion, municipioDeComunidad, hoyEnOaxaca, transaccion, Rechazo, falla } from './comun.js';
 import { sameOriginWrite, limitRequests } from '../lib/limits.js';
 import { revisarMunicipio } from '../lib/municipioPrioritario.js';
 import { validarCirculo, transicionCirculo, etapaAdmite, cumpleLengua, validarDecisionAsesor, validarFormacion,
@@ -16,27 +16,7 @@ const validId = (v) => /^[1-9]\d{0,14}$/.test(String(v ?? ''));
 const sinCache = (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); };
 const lectura = [sinCache, exigirSesion({ rol: 'representante' }), exigirInstitucion];
 const escritura = [sinCache, exigirSesion({ rol: 'representante' }), sameOriginWrite, limitRequests({ prefix: 'panel-circulos', max: 60, windowMs: 15 * 60_000 }), exigirInstitucion];
-const falla = (res, r) => res.status(r.status || 400).json({ code: r.code || 'DATOS_INVALIDOS', message: r.message });
-class Rechazo extends Error { constructor(r) { super(r.message); this.r = r; } }
-
-/** Ejecuta `fn` en una transacción. Un `Rechazo` responde con su código; un CHECK violado (23514), con 422. */
-async function enTransaccion(res, fn) {
-  const client = await pool.connect().catch(() => null);
-  if (!client) return res.status(503).json({ message: 'Base de datos no disponible.' });
-  try {
-    await client.query('BEGIN');
-    const resultado = await fn(client);
-    await client.query('COMMIT');
-    return resultado;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
-    if (error instanceof Rechazo) { falla(res, error.r); return null; }
-    if (error.code === '23514') { res.status(422).json({ code: 'REGLA_DE_LA_BASE', message: 'La base de datos rechazó el dato: revisa duración, etapas y lengua.' }); return null; }
-    console.error('Error en círculos:', error.code || error.message);
-    res.status(500).json({ message: 'No se pudo completar la operación.' });
-    return null;
-  } finally { client.release(); }
-}
+const enTransaccion = (res, fn) => transaccion(res, fn, 'círculos');
 
 // ----- Consultas -----
 const SELECT_PANEL = `SELECT ci.id, ci.titulo, ci.descripcion, ci.tipo, ci.inicio::text, ci.fin::text, ci.horario,
@@ -206,7 +186,10 @@ router.get('/etapas/:etapaId/postulaciones', lectura, async (req, res) => {
         -- Formación ya confirmada por esta institución para el mismo tipo de círculo: se puede reutilizar con un clic.
         (SELECT MAX(p2.formacion_horas) FROM postulaciones_asesor p2 JOIN circulo_etapas e2 ON e2.id=p2.etapa_id JOIN circulos c2 ON c2.id=e2.circulo_id
           WHERE p2.voluntario_id=pa.voluntario_id AND p2.id<>pa.id AND p2.formacion_confirmada_en IS NOT NULL
-            AND c2.institucion_id=$2 AND c2.tipo=$3) AS "formacionPrevia"
+            AND c2.institucion_id=$2 AND c2.tipo=$3) AS "formacionPrevia",
+        -- Incremento H: la evaluación que ESTA institución hizo de la participación (si existe).
+        (SELECT json_build_object('asistencia', ev.asistencia, 'trato', ev.trato, 'cumplimiento', ev.cumplimiento, 'fecha', ev.fecha)
+          FROM evaluaciones_asesor ev WHERE ev.postulacion_asesor_id=pa.id) AS evaluacion
       FROM postulaciones_asesor pa JOIN usuarios u ON u.id=pa.voluntario_id
       LEFT JOIN perfiles_voluntario pv ON pv.usuario_id=pa.voluntario_id LEFT JOIN comunidades c ON c.id=pv.comunidad_id
       WHERE pa.etapa_id=$1 ORDER BY pa.creada_en, pa.id`, [e.id, req.params.id, e.tipo]);

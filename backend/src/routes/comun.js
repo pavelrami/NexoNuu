@@ -41,3 +41,33 @@ export async function municipioDeComunidad(db, comunidadId) {
 
 /** Hoy en Oaxaca, como AAAA-MM-DD (para comparar con columnas DATE). */
 export const hoyEnOaxaca = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+// ----- Respuestas y transacciones compartidas (círculos y capacitación) -----
+
+/** Responde con el error de una regla de lib/ ({ status, code, message }). */
+export const falla = (res, r) => res.status(r.status || 400).json({ code: r.code || 'DATOS_INVALIDOS', message: r.message });
+
+/** Error que se lanza dentro de una transacción para responder con una regla y deshacer los cambios. */
+export class Rechazo extends Error { constructor(r) { super(r.message); this.r = r; } }
+
+/**
+ * Ejecuta `fn(client)` en una transacción. Un `Rechazo` responde con su código; un CHECK violado (23514)
+ * responde 422; cualquier otro error, 500 sin detalles técnicos. Devuelve el resultado de `fn` o null.
+ */
+export async function transaccion(res, fn, etiqueta = 'panel') {
+  const client = await pool.connect().catch(() => null);
+  if (!client) { res.status(503).json({ message: 'Base de datos no disponible.' }); return null; }
+  try {
+    await client.query('BEGIN');
+    const resultado = await fn(client);
+    await client.query('COMMIT');
+    return resultado;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (error instanceof Rechazo) { falla(res, error.r); return null; }
+    if (error.code === '23514') { res.status(422).json({ code: 'REGLA_DE_LA_BASE', message: 'La base de datos rechazó el dato: revisa las reglas del formulario.' }); return null; }
+    console.error(`Error en ${etiqueta}:`, error.code || error.message);
+    res.status(500).json({ message: 'No se pudo completar la operación.' });
+    return null;
+  } finally { client.release(); }
+}

@@ -23,6 +23,7 @@ export default function Footer() {
         <Link to="/">Inicio</Link>
         <Link to="/jornadas">Jornadas</Link>
         <Link to="/circulos">Círculos de estudio</Link>
+        <Link to="/biblioteca">Biblioteca de capacitación</Link>
         <Link to="/voluntariado">Voluntariado</Link>
         <Link to="/instituciones">Instituciones</Link>
         <Link to="/seguimiento">Seguimiento</Link>

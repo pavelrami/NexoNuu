@@ -6,7 +6,7 @@
 //
 // Crea: una cuenta administradora, una cuenta institucional (representante de la
 // "Institucion Demostrativa Nexo Nuu"), una cuenta voluntaria con perfil, una cuenta de
-// institucion EN REVISION (para mostrar que no puede entrar: RN-14), comunidades
+// institucion EN REVISION (para mostrar que no puede entrar: RN-14), una revisora de contenido ficticia, comunidades
 // reales de las ocho regiones y jornadas de demostracion (es_demo = TRUE, se muestran
 // con la etiqueta "Demostracion"). Las contrasenas se guardan en credenciales-demo.local.txt
 // (fuera de Git) y nunca en este archivo.
@@ -33,6 +33,8 @@ const CUENTAS = [
   { clave: 'institucion', nombre: 'Representante Institución Demostrativa', correo: process.env.SEED_INSTITUCION_CORREO || 'institucion@nexonuu.test', roles: ['representante'], tipo: 'institucion' },
   { clave: 'voluntario', nombre: 'Voluntaria de demostración', correo: process.env.SEED_VOLUNTARIO_CORREO || 'voluntario@nexonuu.test', roles: ['voluntario'], tipo: 'voluntariado', mayorEdad: true },
   { clave: 'en_revision', nombre: 'Representante de institución en revisión', correo: process.env.SEED_PENDIENTE_CORREO || 'en-revision@nexonuu.test', roles: [], tipo: 'institucion' },
+  // Versión 2 (Incremento H): persona revisora de contenido FICTICIA e independiente (sin vínculo con ninguna institución).
+  { clave: 'revisor', nombre: 'Revisora de contenido de demostración', correo: process.env.SEED_REVISOR_CORREO || 'revisor@nexonuu.test', roles: ['revisor_contenido'], tipo: 'voluntariado' },
 ];
 const INSTITUCION = 'Institución Demostrativa Nexo Ñuu';
 const INSTITUCION_PENDIENTE = 'Colectivo ficticio en revisión';
@@ -102,6 +104,7 @@ try {
   await client.query('BEGIN');
   const roles = Object.fromEntries((await client.query('SELECT codigo, id FROM roles')).rows.map((r) => [r.codigo, r.id]));
   for (const r of ['voluntario', 'representante', 'administrador']) if (!roles[r]) throw new Error(`Falta el rol ${r}: aplica las migraciones 001 y 006.`);
+  if (!roles.revisor_contenido) throw new Error('Falta el rol revisor_contenido: aplica la migración 013.');
 
   // 1. Cuentas
   const ids = {};
@@ -235,6 +238,28 @@ try {
     console.log('AVISO: falta la migración 012 (círculos de estudio): no se creó el círculo de demostración.');
   }
 
+  // 5c. Versión 2 (Incremento H): un recurso aprobado y público (solo texto: no se inventa ningún video),
+  //     otro en revisión para mostrar la bandeja de /revision y una capacitación activa con el primero.
+  const contenido = async (titulo, cuerpo, estado) => {
+    const previo = (await client.query('SELECT id FROM contenidos WHERE institucion_id=$1 AND titulo=$2', [inst.id, titulo])).rows[0];
+    if (previo) return previo.id;
+    return (await client.query(`INSERT INTO contenidos (creado_por, titulo, cuerpo, autor, estado, visibilidad, institucion_id, revisado_por, revisado_en)
+      VALUES ($1,$2,$3,'Equipo de demostración de Nexo Ñuu (contenido ficticio)',$4,$5,$6,$7,$8) RETURNING id`,
+    [ids.institucion, titulo, cuerpo, estado, estado === 'aprobado' ? 'publica' : 'institucional', inst.id,
+      estado === 'aprobado' ? ids.revisor : null, estado === 'aprobado' ? new Date() : null])).rows[0].id;
+  };
+  const guia = await contenido('Guía breve para acompañar a una persona adulta (demostración)',
+    'Material de demostración. Antes de cada sesión, pregunta qué quiere aprender la persona y parte de lo que ya sabe. Usa palabras de su vida diaria, avanza a su ritmo y celebra cada logro. Este texto es ficticio: sirve para mostrar cómo se ve un recurso aprobado en la biblioteca.', 'aprobado');
+  await contenido('Material en revisión (demostración)',
+    'Material de demostración que todavía no se aprueba: aparece en la bandeja de la persona revisora para mostrar la lista de comprobación.', 'en_revision');
+  const tituloCap = 'Capacitación de bienvenida para personas asesoras (demostración)';
+  let cap = (await client.query('SELECT id FROM capacitaciones WHERE institucion_id=$1 AND titulo=$2', [inst.id, tituloCap])).rows[0];
+  if (!cap) {
+    cap = (await client.query(`INSERT INTO capacitaciones (institucion_id, titulo, descripcion, activa) VALUES ($1,$2,$3,TRUE) RETURNING id`,
+      [inst.id, tituloCap, 'Orienta a quien empieza como persona asesora. No sustituye la formación inicial ni genera constancia.'])).rows[0];
+    await client.query('INSERT INTO capacitacion_pasos (capacitacion_id, contenido_id, orden) VALUES ($1,$2,1)', [cap.id, guia]);
+  }
+
   // 6. Solo con --retirar-demo-v1: cancela las jornadas de demostracion de la version 1 de la institucion
   //    demostrativa (por titulo exacto). Las solicitudes pendientes se rechazan, como en la moderacion.
   let retiradas = 0;
@@ -264,6 +289,7 @@ try {
       '',
       'Las cuentas que no aparecen aquí ya existían y conservan su contraseña.',
       'EN_REVISION no puede iniciar sesión hasta que la administración apruebe su institución (RN-14).',
+      'REVISOR es una cuenta ficticia e independiente: entra a /revision para aprobar o devolver contenido.',
       'Para generar contraseñas nuevas: npm.cmd run db:seed:demo -- --confirmar --reiniciar-claves',
     ];
     await writeFile(ruta, `${lineas.join('\n')}\n`, { encoding: 'utf8', mode: 0o600 });

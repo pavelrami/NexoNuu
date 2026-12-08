@@ -210,3 +210,34 @@ export const getPanelEtapaPostulaciones = (inst, etapaId) => representativeReque
 export const decidirAsesor = (inst, id, estado, requisitosConfirmados) => representativeRequest(circ(inst, `postulaciones-asesor/${encodeURIComponent(id)}/decision`), { method: 'PATCH', payload: { estado, requisitosConfirmados } });
 export const confirmarFormacionAsesor = (inst, id, payload) => representativeRequest(circ(inst, `postulaciones-asesor/${encodeURIComponent(id)}/formacion`), { method: 'PATCH', payload });
 export const bajaAsesorPanel = (inst, id, motivo) => representativeRequest(circ(inst, `postulaciones-asesor/${encodeURIComponent(id)}/baja`), { method: 'PATCH', payload: { motivo } });
+
+// Incremento H: biblioteca, capacitación, revisión de contenido y evaluación de asesores.
+async function jsonRequest(url, { method = 'GET', payload } = {}) {
+  const response = await fetch(url, {
+    method, credentials: 'same-origin',
+    headers: payload ? { 'Content-Type': 'application/json' } : {},
+    body: payload ? JSON.stringify(payload) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const e = new Error(data.message || 'No fue posible completar la solicitud.'); e.code = data.code; throw e; }
+  return data;
+}
+const enc = encodeURIComponent;
+export const getBiblioteca = ({ signal } = {}) => publicGet('/api/contenidos', signal);
+export const getRecurso = (id, { signal } = {}) => publicGet(`/api/contenidos/${enc(id)}`, signal);
+export const getMisCapacitaciones = () => jsonRequest('/api/capacitaciones');
+export const getMiCapacitacion = (id) => jsonRequest(`/api/capacitaciones/${enc(id)}`);
+export const marcarPasoVisto = (id, pasoId) => jsonRequest(`/api/capacitaciones/${enc(id)}/pasos/${enc(pasoId)}/visto`, { method: 'POST' });
+export const getMisEvaluaciones = () => jsonRequest('/api/voluntarios/me/evaluaciones');
+export const setCompartirEvaluaciones = (compartir) => jsonRequest('/api/voluntarios/me/compartir-evaluaciones', { method: 'PATCH', payload: { compartir } });
+export const getRevision = () => jsonRequest('/api/revision/contenidos');
+export const decidirRevision = (id, payload) => jsonRequest(`/api/revision/contenidos/${enc(id)}`, { method: 'PATCH', payload });
+export const setAdminUsuarioRevisor = (id, accion, motivo) => adminRequest(`usuarios/${enc(id)}/revisor`, { method: 'PATCH', payload: { accion, motivo } });
+export const getPanelContenidos = (inst) => representativeRequest(circ(inst, 'contenidos'));
+export const createPanelContenido = (inst, payload) => representativeRequest(circ(inst, 'contenidos'), { method: 'POST', payload });
+export const editPanelContenido = (inst, id, payload) => representativeRequest(circ(inst, `contenidos/${enc(id)}`), { method: 'PUT', payload });
+export const getPanelCapacitaciones = (inst) => representativeRequest(circ(inst, 'capacitaciones'));
+export const createPanelCapacitacion = (inst, payload) => representativeRequest(circ(inst, 'capacitaciones'), { method: 'POST', payload });
+export const editPanelCapacitacion = (inst, id, payload) => representativeRequest(circ(inst, `capacitaciones/${enc(id)}`), { method: 'PUT', payload });
+export const evaluarAsesor = (inst, id, payload) => representativeRequest(circ(inst, `postulaciones-asesor/${enc(id)}/evaluacion`), { method: 'POST', payload });
+export const getResumenEvaluaciones = (inst, id) => representativeRequest(circ(inst, `postulaciones-asesor/${enc(id)}/resumen-evaluaciones`));

@@ -23,7 +23,8 @@ export default function AvisoPrivacidad() {
       <li><strong>Cuenta:</strong> nombre, correo electrónico, contraseña protegida (nunca la guardamos en claro) y, si la usas, el identificador de tu cuenta de Google.</li>
       <li><strong>Declaraciones:</strong> la fecha en que declaraste tener 18 años o más y la versión del aviso que aceptaste. No guardamos copias de identificaciones ni de comprobantes de estudios.</li>
       <li><strong>Perfil de voluntariado (opcional):</strong> comunidad de referencia, disponibilidad, habilidades, lenguas y variantes que hablas y una presentación breve.</li>
-      <li><strong>Participación:</strong> tus postulaciones y su estado.</li>
+      <li><strong>Participación:</strong> tus postulaciones a jornadas y a etapas de círculos de estudio, su estado, las horas de formación inicial que la institución confirmó y tu avance en las capacitaciones (qué pasos marcaste como vistos).</li>
+      <li><strong>Evaluaciones como persona asesora:</strong> al terminar una etapa, la institución organizadora califica asistencia, trato y cumplimiento de 1 a 3, sin comentarios escritos. Tú las ves completas en «Mis evaluaciones».</li>
       <li><strong>Instituciones:</strong> nombre, tipo, descripción, sitio web y CLUNI de la organización, y el nombre y correo de la persona que la representa.</li>
       <li><strong>Datos técnicos de seguridad:</strong> sesiones abiertas y su vigencia.</li>
     </ul>
@@ -35,6 +36,7 @@ export default function AvisoPrivacidad() {
       <li>Permitir que te postules a jornadas y que la institución organizadora revise tu postulación.</li>
       <li>Verificar a las instituciones antes de que publiquen jornadas.</li>
       <li>Enviarte avisos sobre tus postulaciones o sobre tu cuenta.</li>
+      <li>Mostrarte capacitaciones y guardar tu avance. La capacitación orienta: no sustituye la formación inicial ni genera constancia.</li>
     </ul>
     <p>No usamos tus datos para publicidad ni los vendemos.</p>
 
@@ -42,6 +44,8 @@ export default function AvisoPrivacidad() {
     <ul>
       <li>La institución a la que te postulas ve tu nombre y el perfil que decidiste compartir. Tu correo solo lo ve después de aceptarte.</li>
       <li>La administración de Nexo Ñuu ve los datos de las cuentas para verificar instituciones y atender problemas.</li>
+      <li><strong>Resumen de evaluaciones:</strong> otra institución solo ve el promedio de cada criterio y cuántas evaluaciones tienes si tú lo autorizas en «Mis evaluaciones» y te postulaste a uno de sus círculos. Puedes retirar ese permiso cuando quieras y tiene efecto inmediato. Si no lo autorizas, la institución no sabe si tienes evaluaciones.</li>
+      <li><strong>YouTube (Google):</strong> algunos materiales de capacitación son videos de YouTube. Nexo Ñuu no se conecta con YouTube hasta que pulsas «Cargar video»; entonces el video se carga desde youtube-nocookie.com y Google puede recibir tu dirección IP y datos de tu navegador según sus propias políticas. Si no pulsas el botón, puedes leer el resumen del material sin conectarte.</li>
       <li>El proveedor de correo electrónico recibe tu dirección solo para entregarte los mensajes. <Pendiente>nombre del proveedor de correo y del hospedaje</Pendiente></li>
     </ul>
     <p>No transferimos tus datos a otras organizaciones sin tu consentimiento, salvo en los casos que la ley permite.</p>

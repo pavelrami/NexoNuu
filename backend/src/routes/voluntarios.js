@@ -115,4 +115,38 @@ router.put('/me', limitRequests({ prefix: 'guardar-perfil', max: 30, windowMs: 1
   }
 });
 
+// Incremento H (DEC-09, RN-25, RN-26): la persona ve sus evaluaciones completas y decide si las comparte.
+router.get('/me/evaluaciones', async (req, res) => {
+  try {
+    const [ev, perfil] = await Promise.all([
+      pool.query(`SELECT ev.id, ev.asistencia, ev.trato, ev.cumplimiento, ev.fecha, i.nombre AS institucion,
+          ci.titulo AS circulo, e.orden AS etapa, e.modulo
+        FROM evaluaciones_asesor ev JOIN postulaciones_asesor pa ON pa.id=ev.postulacion_asesor_id
+        JOIN circulo_etapas e ON e.id=pa.etapa_id JOIN circulos ci ON ci.id=e.circulo_id JOIN instituciones i ON i.id=ci.institucion_id
+        WHERE pa.voluntario_id=$1 ORDER BY ev.fecha DESC LIMIT 200`, [req.volunteerId]),
+      pool.query('SELECT comparte_evaluaciones_en FROM perfiles_voluntario WHERE usuario_id=$1', [req.volunteerId]),
+    ]);
+    res.json({ evaluaciones: ev.rows, compartir: Boolean(perfil.rows[0]?.comparte_evaluaciones_en), compartirDesde: perfil.rows[0]?.comparte_evaluaciones_en || null });
+  } catch (error) {
+    console.error('Error mis evaluaciones:', error.code || error.message);
+    res.status(500).json({ message: 'No fue posible consultar tus evaluaciones.' });
+  }
+});
+
+// Consentimiento revocable: activar guarda la fecha; desactivar la borra con efecto inmediato.
+router.patch('/me/compartir-evaluaciones', limitRequests({ prefix: 'compartir-evaluaciones', max: 30, windowMs: 15 * 60_000 }), async (req, res) => {
+  if (typeof req.body?.compartir !== 'boolean') return res.status(400).json({ code: 'DATOS_INVALIDOS', message: 'Indica si quieres compartir tus evaluaciones (sí o no).' });
+  try {
+    await pool.query(`INSERT INTO perfiles_voluntario (usuario_id, disponibilidad, comparte_evaluaciones_en) VALUES ($1,'variable', CASE WHEN $2 THEN now() END)
+      ON CONFLICT (usuario_id) DO UPDATE SET comparte_evaluaciones_en = CASE WHEN $2 THEN COALESCE(perfiles_voluntario.comparte_evaluaciones_en, now()) END`,
+    [req.volunteerId, req.body.compartir]);
+    res.json({ message: req.body.compartir
+      ? 'Listo: las instituciones donde te postules podrán ver un resumen de tus evaluaciones.'
+      : 'Listo: ninguna otra institución verá tus evaluaciones desde ahora.', compartir: req.body.compartir });
+  } catch (error) {
+    console.error('Error compartir evaluaciones:', error.code || error.message);
+    res.status(500).json({ message: 'No se pudo guardar tu decisión.' });
+  }
+});
+
 export default router;

@@ -12,6 +12,10 @@ import panelInstitucionalRoutes from './routes/panelInstitucional.js';
 import panelCirculosRoutes from './routes/panelCirculos.js';
 import circulosRoutes from './routes/circulos.js';
 import postulacionesAsesorRoutes from './routes/postulacionesAsesor.js';
+import panelCapacitacionRoutes from './routes/panelCapacitacion.js';
+import contenidosRoutes from './routes/contenidos.js';
+import capacitacionesRoutes from './routes/capacitaciones.js';
+import revisionRoutes from './routes/revision.js';
 import estadisticasRoutes from './routes/estadisticas.js';
 import googleRoutes from './routes/google.js';
 
@@ -46,9 +50,13 @@ app.use('/api/instituciones', institucionesRoutes);
 app.use('/api/admin', adminRoutes);
 // Versión 2 · Incremento G: círculos de estudio. Va antes del panel general; las rutas que no coinciden siguen de largo.
 app.use('/api/panel-institucional/instituciones/:id', panelCirculosRoutes);
+app.use('/api/panel-institucional/instituciones/:id', panelCapacitacionRoutes);
 app.use('/api/panel-institucional', panelInstitucionalRoutes);
 app.use('/api/circulos', circulosRoutes);
 app.use('/api/postulaciones-asesor', postulacionesAsesorRoutes);
+app.use('/api/contenidos', contenidosRoutes);
+app.use('/api/capacitaciones', capacitacionesRoutes);
+app.use('/api/revision', revisionRoutes);
 // Incremento 7: indicadores publicos agregados (sin datos personales).
 app.use('/api/estadisticas', estadisticasRoutes);
 

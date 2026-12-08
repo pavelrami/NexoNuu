@@ -13,8 +13,8 @@ Solo Carlos mueve una tarjeta a «Terminada».
 | DEC-05 Duración de la jornada | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios` |
 | DEC-06 Círculos de estudio | G | En revisión | 2026-12-08 | Rama `feat/v2-g-circulos`. Sin círculo bilingüe de ejemplo: faltan variantes `[completar]` |
 | DEC-07 Asesores | G | En revisión | 2026-12-08 | Rama `feat/v2-g-circulos` |
-| DEC-08 Capacitación y revisión de contenido | H | Pendiente | 2026-12-08 | |
-| DEC-09 Evaluación de la persona asesora | H | Pendiente | 2026-12-08 | |
+| DEC-08 Capacitación y revisión de contenido | H | En revisión | 2026-12-08 | Rama `feat/v2-h-capacitacion` |
+| DEC-09 Evaluación de la persona asesora | H | En revisión | 2026-12-08 | Rama `feat/v2-h-capacitacion` |
 
 ## Fase 0 (2026-12-08)
 
@@ -69,3 +69,17 @@ Rama `feat/v2-g-circulos` (sale de `feat/v2-f-municipios`). Sin push ni merge.
 - Build del frontend: correcto. Revisado en el navegador: lista y detalle públicos, vista «Círculos de estudio» del panel (avisos de 10 meses + 1 día y de etapa de 5 meses antes de enviar, borrador guardado), solicitudes de la etapa, «Mis postulaciones» separada en jornadas y círculos, postulación a la etapa 2 y aviso de postulación repetida.
 - Para no repetir código se creó `backend/src/routes/comun.js` (sesión y pertenencia a la institución, municipio de una comunidad, fecha de hoy en Oaxaca); `panelInstitucional.js` lo usa.
 - **Pendiente:** el círculo bilingüe de ejemplo y su prueba en el navegador esperan las variantes del INALI `[completar]`. Las pruebas de integración usan dos variantes ficticias que solo existen en la base de prueba.
+
+## Incremento H: capacitación, revisión de contenido y evaluación (2026-12-08)
+
+Rama `feat/v2-h-capacitacion` (sale de `feat/v2-g-circulos`). Sin push ni merge.
+
+- «En revisión» tiene ahora 10 tarjetas (E, F, G y H), por la misma razón que en F. Solo Carlos puede pasarlas a «Terminada».
+- Pruebas del backend con `TEST_DATABASE_URL` (`nexo_nuu_test`): **156 pasan, 0 fallan** (118 unitarias y 38 de integración; 9 unitarias y 7 de integración son nuevas de H). Sin esa variable: 118 pasan y 38 se omiten.
+- Migración 013 (copia del anexo) aplicada dos veces seguidas sin error en `nexo_nuu_v1copia_test`; las pruebas de integración la aplican en cada corrida sobre `nexo_nuu_test`. La base local `nexo_nuu` **no se migró**. Reversa en `database/rollback/013_capacitacion_y_evaluacion.down.sql`.
+- Semilla probada dos veces en `nexo_nuu_v1copia_test`: agrega la cuenta ficticia de revisión, un material aprobado y público, uno en revisión y una capacitación activa; la segunda vez no duplica.
+- Build del frontend: correcto. Revisado en el navegador (también a 375 px): biblioteca pública y recurso; bandeja `/revision` con la cuenta revisora (aprobar bloqueado hasta completar la lista, devolver con comentario); vista «Capacitaciones» del panel (comentario visible, enlace que no es de YouTube rechazado, corrección reenviada, pasos reordenados); «Mi capacitación» (paso marcado como visto); «Mis evaluaciones» (permiso activado y retirado); resumen de evaluaciones que respeta el permiso; cierre de etapa y evaluación de 1 a 3; botones de revisión en «Usuarios» de la administración.
+- La política de seguridad de contenido del VPS (`deploy/instalar-vps.sh`) agrega `frame-src https://www.youtube-nocookie.com`. El video solo se carga si la persona pulsa «Cargar video».
+- Aviso de privacidad: versión `2026-12-08.2` (participación, evaluaciones, permiso del resumen y YouTube). Las cuentas deberán aceptarlo de nuevo.
+- **No verificado:** la reproducción de un video real de YouTube (la demostración no trae videos y no se cargó ninguno).
+- **Pendiente:** responsable del aviso de privacidad `[completar]`.

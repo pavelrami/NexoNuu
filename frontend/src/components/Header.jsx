@@ -10,6 +10,7 @@ const links = [
   ['/', 'Inicio'],
   ['/jornadas', 'Jornadas'],
   ['/circulos', 'Círculos'],
+  ['/biblioteca', 'Biblioteca'],
   ['/voluntariado', 'Voluntariado'],
   ['/instituciones', 'Instituciones'],
   ['/seguimiento', 'Seguimiento'],

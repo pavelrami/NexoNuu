@@ -17,8 +17,8 @@ function guardarContraido(v) { try { window.localStorage.setItem(LLAVE, v ? '1' 
 const MQ = '(max-width: 1023px)';
 const esCelular = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.(MQ).matches);
 
-const AREA = { voluntario: 'Panel de voluntariado', institucion: 'Área institucional', admin: 'Administración del sistema' };
-const ROL_TXT = { voluntario: 'Voluntariado', institucion: 'Representación institucional', admin: 'Administración' };
+const AREA = { voluntario: 'Panel de voluntariado', institucion: 'Área institucional', admin: 'Administración del sistema', revisor: 'Revisión de contenido' };
+const ROL_TXT = { voluntario: 'Voluntariado', institucion: 'Representación institucional', admin: 'Administración', revisor: 'Revisión de contenido' };
 
 function Item({ item, contraido }) {
   const { pathname } = useLocation();
@@ -48,6 +48,9 @@ export default function PanelLayout({ rol, nav = [], identidad, titulo, subtitul
   const btnRef = useRef(null);
   const isoRef = useRef(null);
   const idBuscar = useId();
+  // Incremento H: quien también revisa contenido ve un enlace a /revision en su menú.
+  const navConRevision = rol !== 'revisor' && user?.roles?.includes('revisor_contenido') && !nav.some((i) => i.to === '/revision')
+    ? [...nav, { to: '/revision', label: 'Revisión de contenido', icon: 'eye' }] : nav;
 
   useEffect(() => {
     const mq = window.matchMedia?.(MQ);
@@ -127,7 +130,7 @@ export default function PanelLayout({ rol, nav = [], identidad, titulo, subtitul
       {identidad && <div className="p-side-identidad">{identidad}</div>}
 
       <nav className="p-side-nav" aria-label="Secciones del panel" data-lenis-prevent>
-        <ul>{nav.map((it) => <Item key={`${it.to}-${it.label}`} item={it} contraido={rail} />)}</ul>
+        <ul>{navConRevision.map((it) => <Item key={`${it.to}-${it.label}`} item={it} contraido={rail} />)}</ul>
         {otros.length > 0 && <>
           <p className="p-side-grupo">Cambiar de panel</p>
           <ul>{otros.map((it) => <Item key={it.to} item={{ ...it, activo: false }} contraido={rail} />)}</ul>

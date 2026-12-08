@@ -2,17 +2,19 @@
 // - Lista de círculos con sus etapas, vacantes y cambios de estado (publicar, iniciar, concluir, cancelar).
 // - Formulario por pasos: origen, tipo y lengua, fechas y horario, etapas y vacantes, revisión.
 // - Solicitudes de cada etapa: aceptar (con requisitos confirmados), confirmar formación, dar de baja, cerrar etapa.
+// - Incremento H: evaluar a la persona asesora al concluir (RN-25) y ver el resumen que ella decide compartir (RN-26).
 // Los límites se muestran ANTES de enviar; el servidor y la base los vuelven a comprobar.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPanelCirculos, createPanelCirculo, editPanelCirculo, estadoPanelCirculo, cerrarPanelEtapa,
-  getPanelEtapaPostulaciones, decidirAsesor, confirmarFormacionAsesor, bajaAsesorPanel } from '../../api.js';
+  getPanelEtapaPostulaciones, decidirAsesor, confirmarFormacionAsesor, bajaAsesorPanel, evaluarAsesor, getResumenEvaluaciones } from '../../api.js';
 import { Icon } from '../Icons.jsx';
 import AccionConMotivo from '../AccionConMotivo.jsx';
 import { Tarjeta, Vacio, Chip, Avatar, EstadoPostulacion, haceCuanto, plural } from './piezas.jsx';
 import { SelectorMunicipio, municipioDe } from './CamposJornada.jsx';
 import { LIMITES, TIPO, ESTADO_CIRCULO, COMPROMISO, dia, sumarMeses } from '../../utils/circulos.js';
 import '../../circulos.css';
+import '../../capacitacion.css';
 
 const PASOS = ['Origen', 'Tipo y lengua', 'Fechas y horario', 'Etapas y vacantes', 'Revisión'];
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
@@ -187,6 +189,9 @@ function SolicitudesEtapa({ etapa, circulo, institucionId, busy, accion }) {
           {p.formacionPrevia != null && <button type="button" className="btn btn-outline btn-sm" disabled={busy}
             onClick={() => hacer(() => confirmarFormacionAsesor(institucionId, p.id, { reutilizar: true }))}>Reutilizar su formación previa ({p.formacionPrevia} h)</button>}
         </form>}
+        {p.estado === 'concluida' && (p.evaluacion ? <EvaluacionHecha ev={p.evaluacion} />
+          : <FormEvaluacion id={p.id} nombre={p.voluntario} busy={busy} onEnviar={(v) => hacer(() => evaluarAsesor(institucionId, p.id, v))} />)}
+        {['pendiente', 'aceptada', 'activa'].includes(p.estado) && <ResumenOtras institucionId={institucionId} postulacionId={p.id} />}
         {['aceptada', 'activa'].includes(p.estado) && <AccionConMotivo etiqueta="Dar de baja" confirmar="Registrar baja" minimo={12} peligro disabled={busy}
           ayuda="Motivo de la baja (mínimo 12 caracteres): se envía por correo y libera la vacante."
           onConfirm={(m) => hacer(() => bajaAsesorPanel(institucionId, p.id, m))} />}
@@ -207,6 +212,51 @@ function SolicitudesEtapa({ etapa, circulo, institucionId, busy, accion }) {
       </div>
       <button type="submit" className="btn btn-outline btn-sm" disabled={busy}>Cerrar etapa</button>
     </form>}
+  </div>;
+}
+
+// RN-25: evaluación al concluir la etapa. Tres criterios de 1 a 3, sin comentarios escritos; no se puede editar.
+const CRITERIOS = [['asistencia', 'Asistencia'], ['trato', 'Trato'], ['cumplimiento', 'Cumplimiento']];
+const ESCALA = [[1, '1 · Necesita mejorar'], [2, '2 · Cumple'], [3, '3 · Destaca']];
+
+function FormEvaluacion({ id, nombre, busy, onEnviar }) {
+  const [v, setV] = useState({ asistencia: '', trato: '', cumplimiento: '' });
+  return <form className="eval-form" onSubmit={(e) => {
+    e.preventDefault();
+    if (!window.confirm(`¿Guardar la evaluación de ${nombre}? Después no se puede cambiar.`)) return;
+    onEnviar({ asistencia: Number(v.asistencia), trato: Number(v.trato), cumplimiento: Number(v.cumplimiento) });
+  }}>
+    <p className="p-ayuda" style={{ gridColumn: '1 / -1', margin: 0 }}>Evalúa la participación de <strong>{nombre}</strong>. La persona verá esta evaluación completa.</p>
+    {CRITERIOS.map(([k, t]) => <div key={k} className="eval-campo"><label htmlFor={`ev-${k}-${id}`}>{t}</label>
+      <select id={`ev-${k}-${id}`} required value={v[k]} onChange={(e) => setV((o) => ({ ...o, [k]: e.target.value }))}>
+        <option value="">Elige…</option>{ESCALA.map(([n, txt]) => <option key={n} value={n}>{txt}</option>)}
+      </select></div>)}
+    <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Guardar evaluación</button>
+  </form>;
+}
+
+function EvaluacionHecha({ ev }) {
+  const txt = (n) => (ESCALA.find(([x]) => x === n) || [n, n])[1];
+  return <div className="eval-resumen"><p><strong>Evaluación registrada:</strong> {CRITERIOS.map(([k, t]) => `${t} ${txt(ev[k])}`).join(' · ')}</p></div>;
+}
+
+// RN-26: solo si la persona dio su permiso y la solicitud sigue vigente. No dice qué institución evaluó.
+function ResumenOtras({ institucionId, postulacionId }) {
+  const [r, setR] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  if (!r) {
+    return <button type="button" className="btn btn-outline btn-sm" disabled={cargando} onClick={async () => {
+      setCargando(true);
+      try { setR(await getResumenEvaluaciones(institucionId, postulacionId)); }
+      catch (e) { setR({ error: e.message }); }
+      finally { setCargando(false); }
+    }}>{cargando ? 'Consultando…' : 'Ver resumen de evaluaciones de otras instituciones'}</button>;
+  }
+  return <div className="eval-resumen" role="status">
+    {r.error ? <p>{r.error}</p>
+      : !r.compartido ? <p>La persona no comparte un resumen de sus evaluaciones.</p>
+      : r.evaluaciones === 0 ? <p>Comparte su resumen, pero aún no tiene evaluaciones de otras instituciones.</p>
+      : <p>{plural(r.evaluaciones, 'evaluación', 'evaluaciones')} de otras instituciones. Promedios (de 1 a 3): asistencia {r.asistencia}, trato {r.trato}, cumplimiento {r.cumplimiento}.</p>}
   </div>;
 }
 

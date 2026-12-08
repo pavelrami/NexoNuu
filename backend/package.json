@@ -23,7 +23,8 @@
     "db:migrate:municipios": "node src/scripts/migrar.js 011_municipios_prioritarios.sql",
     "db:import:municipios": "node src/scripts/importarMunicipios.js",
     "db:import:variantes": "node src/scripts/importarVariantes.js",
-    "db:migrate:circulos": "node src/scripts/migrar.js 012_circulos_de_estudio.sql"
+    "db:migrate:circulos": "node src/scripts/migrar.js 012_circulos_de_estudio.sql",
+    "db:migrate:capacitacion": "node src/scripts/migrar.js 013_capacitacion_y_evaluacion.sql"
   },
   "dependencies": {
     "dotenv": "^17.2.0",

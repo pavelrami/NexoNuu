@@ -7,6 +7,10 @@ import Jornadas from './pages/Jornadas.jsx';
 import DetalleJornada from './pages/DetalleJornada.jsx';
 import Circulos from './pages/Circulos.jsx';
 import DetalleCirculo from './pages/DetalleCirculo.jsx';
+import Biblioteca, { RecursoBiblioteca } from './pages/Biblioteca.jsx';
+import MiCapacitacion from './pages/MiCapacitacion.jsx';
+import MisEvaluaciones from './pages/MisEvaluaciones.jsx';
+import Revision from './pages/Revision.jsx';
 import MisPostulaciones from './pages/MisPostulaciones.jsx';
 import Voluntariado from './pages/Voluntariado.jsx';
 import Instituciones from './pages/Instituciones.jsx';
@@ -29,7 +33,8 @@ import { gsap, RM, initLenis, requestRefresh, safe, scrollToTop, watchLayout } f
 import './panel.css';
 
 // Rutas privadas que se muestran como panel (menú lateral, sin la cabecera pública).
-const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/panel-institucional', '/admin'];
+const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/mi-capacitacion', '/mis-evaluaciones',
+  '/panel-institucional', '/admin', '/revision'];
 const esPanel = (p) => PANEL.some((r) => p === r || p.startsWith(`${r}/`));
 
 function Private({ children }) {
@@ -44,6 +49,12 @@ function AdminOnly({ children }) {
   if (!user) return <Navigate to="/iniciar-sesion" replace />;
   // Sin permisos de administración: cada quien vuelve a su propio panel.
   return user.roles?.includes('administrador') ? children : <Navigate to={panelDe(user)} replace />;
+}
+
+// Incremento H: la bandeja de revisión es solo para el rol revisor_contenido (el servidor también lo comprueba).
+function SoloRevisores({ children }) {
+  const { user } = useAuth();
+  return user?.roles?.includes('revisor_contenido') ? children : <Navigate to={panelDe(user)} replace />;
 }
 
 export default function App() {
@@ -67,6 +78,8 @@ export default function App() {
     <Route path="/jornadas/:id" element={<DetalleJornada/>}/>
     <Route path="/circulos" element={<Circulos/>}/>
     <Route path="/circulos/:id" element={<DetalleCirculo/>}/>
+    <Route path="/biblioteca" element={<Biblioteca/>}/>
+    <Route path="/biblioteca/:id" element={<RecursoBiblioteca/>}/>
     <Route path="/voluntariado" element={<Voluntariado/>}/>
     <Route path="/instituciones" element={<Instituciones/>}/>
     <Route path="/seguimiento" element={<Seguimiento/>}/>
@@ -86,8 +99,11 @@ export default function App() {
       <Route path="/mi-espacio" element={<SoloVoluntariado><MiEspacio/></SoloVoluntariado>}/>
       <Route path="/mis-postulaciones" element={<SoloVoluntariado><MisPostulaciones/></SoloVoluntariado>}/>
       <Route path="/mi-perfil-voluntario" element={<SoloVoluntariado><PerfilVoluntario/></SoloVoluntariado>}/>
+      <Route path="/mi-capacitacion" element={<SoloVoluntariado><MiCapacitacion/></SoloVoluntariado>}/>
+      <Route path="/mis-evaluaciones" element={<SoloVoluntariado><MisEvaluaciones/></SoloVoluntariado>}/>
     </Route>
     <Route path="/panel-institucional" element={<Private><SoloRepresentantes><PanelInstitucional/></SoloRepresentantes></Private>}/>
+    <Route path="/revision" element={<Private><SoloRevisores><Revision/></SoloRevisores></Private>}/>
     <Route path="/admin" element={<AdminOnly><AdminPanel/></AdminOnly>}/>
     <Route path="/admin/instituciones" element={<AdminOnly><AdminPanel inicial="instituciones"/></AdminOnly>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>

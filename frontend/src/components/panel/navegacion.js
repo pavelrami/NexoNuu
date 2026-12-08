@@ -8,11 +8,13 @@ export function rolPrincipal(user) {
   if (roles.includes('administrador')) return 'admin';
   if (roles.includes('representante')) return 'institucion';
   if (roles.includes('voluntario')) return 'voluntario';
+  if (roles.includes('revisor_contenido')) return 'revisor'; // cuenta que SOLO revisa contenido (Incremento H)
   return null;
 }
 
-export const INICIO_PANEL = { admin: '/admin', institucion: '/panel-institucional', voluntario: '/mi-espacio' };
-export const NOMBRE_PANEL = { admin: 'Administración', institucion: 'Panel institucional', voluntario: 'Mi espacio' };
+export const INICIO_PANEL = { admin: '/admin', institucion: '/panel-institucional', voluntario: '/mi-espacio', revisor: '/revision' };
+export const NOMBRE_PANEL = { admin: 'Administración', institucion: 'Panel institucional', voluntario: 'Mi espacio', revisor: 'Revisión de contenido' };
+export const esRevisor = (user) => Boolean(user?.roles?.includes('revisor_contenido'));
 export const panelDe = (user) => INICIO_PANEL[rolPrincipal(user)] || '/';
 
 const PUBLICAS = { to: '/jornadas', label: 'Jornadas públicas', icon: 'globe', externo: true, activo: false };
@@ -27,6 +29,7 @@ export function navInstitucion({ vista = null, publicadas = 0, pendientes = 0 } 
     { to: `${B}?vista=nueva`, label: 'Nueva jornada', icon: 'plus', activo: vista === 'nueva' },
     { to: `${B}?vista=seguimiento`, label: 'Seguimiento', icon: 'follow', activo: vista === 'seguimiento' },
     { to: `${B}?vista=circulos`, label: 'Círculos de estudio', icon: 'book', activo: vista === 'circulos' },
+    { to: `${B}?vista=capacitaciones`, label: 'Capacitaciones', icon: 'layers', activo: vista === 'capacitaciones' },
     PUBLICAS,
   ];
 }
@@ -43,11 +46,21 @@ export function navAdmin({ vista = null, resumen = null, solicitudes = 0 } = {})
   ];
 }
 
+// Cuenta que solo revisa contenido: su panel es la bandeja de revisión.
+export function navRevisor() {
+  return [
+    { to: '/revision', label: 'Contenidos por revisar', icon: 'eye', end: true },
+    { to: '/biblioteca', label: 'Biblioteca pública', icon: 'book', externo: true, activo: false },
+  ];
+}
+
 export function navVoluntariado({ esVoluntario = true, pendientes = 0 } = {}) {
   return [
     { to: '/mi-espacio', label: 'Inicio', icon: 'grid', end: true },
     esVoluntario && { to: '/mis-postulaciones', label: 'Mis postulaciones', icon: 'flag', badge: pendientes ? String(pendientes) : null, badgeSr: `${pendientes} en revisión` },
     esVoluntario && { to: '/mi-perfil-voluntario', label: 'Mi perfil', icon: 'user' },
+    esVoluntario && { to: '/mi-capacitacion', label: 'Mi capacitación', icon: 'layers' },
+    esVoluntario && { to: '/mis-evaluaciones', label: 'Mis evaluaciones', icon: 'activity' },
     { to: '/jornadas', label: 'Explorar jornadas', icon: 'calendar', externo: true, activo: false },
     { to: '/circulos', label: 'Círculos de estudio', icon: 'book', externo: true, activo: false },
   ].filter(Boolean);

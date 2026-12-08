@@ -1,0 +1,42 @@
+/* Capacitación, biblioteca, revisión y evaluaciones (Incremento H). Reutiliza las clases del panel; aquí solo lo propio. */
+
+/* Reproductor de YouTube: 16:9 y nunca menor que 200×200 (requisito de YouTube) */
+.video-yt{position:relative;width:100%;min-width:200px;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#0d1f1a;margin:0 0 12px}
+.video-yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video-yt--espera{aspect-ratio:auto;min-height:0;background:var(--menta-50);border:1px dashed var(--menta-200);padding:14px 16px;display:grid;gap:10px;justify-items:start}
+.video-yt--espera p{margin:0;font-size:.9rem;display:block}
+.video-yt--espera svg{vertical-align:-3px;color:var(--verde-700)}
+
+/* Recurso de la biblioteca */
+.recurso{display:grid;gap:10px}
+.recurso-meta{margin:0;font-size:.84rem;color:var(--tinta-3)}
+.recurso-cuerpo{margin:0 0 12px;white-space:pre-line;line-height:1.6}
+
+/* Pasos de una capacitación (voluntariado) */
+.cap-pasos{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px}
+.cap-pasos>li{border:1px solid var(--linea);border-radius:var(--r-md,14px);padding:14px 16px;background:#fff}
+.cap-pasos>li.is-no-disponible{background:var(--menta-50);opacity:.8}
+.cap-pasos p{margin:0 0 8px}
+.cap-paso-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:6px}
+.cap-paso-cab h3{margin:0;font-size:1rem}
+
+/* Formularios del panel */
+.cap-form{margin-bottom:16px;padding-bottom:16px;border-bottom:1px dashed var(--linea)}
+.cap-comentario{display:block;color:var(--tinta-2,#3c4a45);font-style:italic}
+.cap-pasos-form{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;margin:0;display:grid;gap:8px}
+.cap-pasos-form legend{font-weight:800;padding:0 6px}
+.cap-pasos-form ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.cap-pasos-form li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+
+/* Lista de comprobación de la persona revisora */
+.rev-lista{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;margin:0 0 12px;display:grid;gap:8px}
+.rev-lista legend{font-weight:800;padding:0 6px}
+
+/* Evaluación de personas asesoras en el panel */
+.eval-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-items:end;margin-top:8px}
+.eval-campo{display:grid;gap:4px}
+.eval-campo label{font-weight:700;font-size:.84rem}
+.eval-form select{min-height:40px;padding:6px 10px;border:1.5px solid var(--p-borde-2,#cfd8d4);border-radius:10px;font:inherit}
+.eval-form .btn{justify-self:start}
+.eval-resumen{margin:8px 0 0;padding:10px 12px;background:var(--menta-50);border-radius:10px;font-size:.88rem}
+.eval-resumen p{margin:0}

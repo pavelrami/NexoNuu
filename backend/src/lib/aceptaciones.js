@@ -1,7 +1,8 @@
 // Declaración de mayoría de edad y aceptación del aviso de privacidad (DEC-02, RN-19, RN-27).
 // El servidor decide la versión vigente del aviso: nunca confía en la que mande el navegador.
 // Al cambiar el texto del aviso se cambia esta versión y el sistema vuelve a pedir la aceptación.
-export const AVISO_VERSION = '2026-12-08';
+// 2026-12-08.2: se agregan los videos de YouTube (Incremento H), las evaluaciones y los círculos de estudio.
+export const AVISO_VERSION = '2026-12-08.2';
 
 /** Lo que falta aceptar. La edad solo se pide al voluntariado; las instituciones solo aceptan el aviso. */
 export function aceptacionesPendientes({ roles = [], tipoRegistro = 'voluntariado', avisoVersion = null, mayorEdadEn = null } = {}) {
