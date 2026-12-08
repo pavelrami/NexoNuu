@@ -141,7 +141,8 @@ export function EstadoJornada({ estado, inicio }) {
   if (estado === 'publicada' && inicio && new Date(inicio) > new Date()) txt = `Por iniciar (${fechaCorta(inicio)})`;
   return <Chip tono={tono}>{txt}</Chip>;
 }
-const ESTADO_P = { pendiente: ['En revisión', 'aviso'], aceptada: ['Aceptada', 'ok'], rechazada: ['No seleccionada', 'neutro'], retirada: ['Retirada', 'neutro'] };
+const ESTADO_P = { pendiente: ['En revisión', 'aviso'], aceptada: ['Aceptada', 'ok'], rechazada: ['No seleccionada', 'neutro'], retirada: ['Retirada', 'neutro'],
+  activa: ['Activa', 'ok'], concluida: ['Concluida', 'neutro'], baja: ['Baja', 'neutro'] }; // las tres últimas: personas asesoras (Incremento G)
 export function EstadoPostulacion({ estado, institucion = false }) {
   let [txt, tono] = ESTADO_P[estado] || [estado, 'neutro'];
   if (institucion && estado === 'rechazada') txt = 'Rechazada';

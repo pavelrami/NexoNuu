@@ -9,6 +9,7 @@ import { gsap, M, RM, lockScroll, drawPrep, safe, ROMBO_ABIERTO } from '../motio
 const links = [
   ['/', 'Inicio'],
   ['/jornadas', 'Jornadas'],
+  ['/circulos', 'Círculos'],
   ['/voluntariado', 'Voluntariado'],
   ['/instituciones', 'Instituciones'],
   ['/seguimiento', 'Seguimiento'],

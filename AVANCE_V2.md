@@ -11,8 +11,8 @@ Solo Carlos mueve una tarjeta a «Terminada».
 | DEC-03 Municipios prioritarios | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios` |
 | DEC-04 Lenguas y variantes | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios`. Variantes del INALI sin cargar `[completar]` |
 | DEC-05 Duración de la jornada | F | En revisión | 2026-12-08 | Rama `feat/v2-f-municipios` |
-| DEC-06 Círculos de estudio | G | Pendiente | 2026-12-08 | |
-| DEC-07 Asesores | G | Pendiente | 2026-12-08 | |
+| DEC-06 Círculos de estudio | G | En revisión | 2026-12-08 | Rama `feat/v2-g-circulos`. Sin círculo bilingüe de ejemplo: faltan variantes `[completar]` |
+| DEC-07 Asesores | G | En revisión | 2026-12-08 | Rama `feat/v2-g-circulos` |
 | DEC-08 Capacitación y revisión de contenido | H | Pendiente | 2026-12-08 | |
 | DEC-09 Evaluación de la persona asesora | H | Pendiente | 2026-12-08 | |
 
@@ -57,3 +57,15 @@ Rama `feat/v2-f-municipios` (sale de `feat/v2-e-acceso`). Sin push ni merge.
 - Build del frontend: correcto. Revisado en el navegador el formulario nuevo (municipio → comunidad, tasa, prioridad y fuente; lenguas).
 - **Bloqueo para G:** `variantes` sigue vacía. El catálogo del INALI (inali.gob.mx/clin-inali) respondió 404 el 2026-12-08; `backend/datos/variantes_inali.csv` quedó como plantilla vacía.
 - **Pendiente:** cargar los 570 municipios con `db:import:municipios` cuando Carlos tenga el archivo oficial (`backend/datos/LEEME_DATOS.md`).
+
+## Incremento G: círculos de estudio y personas asesoras (2026-12-08)
+
+Rama `feat/v2-g-circulos` (sale de `feat/v2-f-municipios`). Sin push ni merge.
+
+- «En revisión» tiene ahora 8 tarjetas (E, F y G), por la misma razón que en F. Solo Carlos puede pasarlas a «Terminada».
+- Pruebas del backend con `TEST_DATABASE_URL` (`nexo_nuu_test`): **140 pasan, 0 fallan** (109 unitarias y 31 de integración; 10 unitarias y 9 de integración son nuevas de G). Sin esa variable: 109 pasan y 31 se omiten.
+- Migración 012 aplicada dos veces seguidas sin error en `nexo_nuu_test` y en `nexo_nuu_v1copia_test`. La base local `nexo_nuu` **no se migró**.
+- Semilla probada dos veces en `nexo_nuu_v1copia_test`: crea un círculo en español en curso (Coatecas Altas, 2 etapas de 4 meses) con la cuenta voluntaria como asesora activa de la etapa 1 y una vacante libre; la segunda vez no duplica.
+- Build del frontend: correcto. Revisado en el navegador: lista y detalle públicos, vista «Círculos de estudio» del panel (avisos de 10 meses + 1 día y de etapa de 5 meses antes de enviar, borrador guardado), solicitudes de la etapa, «Mis postulaciones» separada en jornadas y círculos, postulación a la etapa 2 y aviso de postulación repetida.
+- Para no repetir código se creó `backend/src/routes/comun.js` (sesión y pertenencia a la institución, municipio de una comunidad, fecha de hoy en Oaxaca); `panelInstitucional.js` lo usa.
+- **Pendiente:** el círculo bilingüe de ejemplo y su prueba en el navegador esperan las variantes del INALI `[completar]`. Las pruebas de integración usan dos variantes ficticias que solo existen en la base de prueba.

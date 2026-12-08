@@ -5,6 +5,7 @@ import { SelectorMunicipio, EditorLenguas, AVISO_DURACION, lenguasParaApi } from
 import '../panel-institucional.css';
 import JornadaGestion from '../components/JornadaGestion.jsx';
 import SeguimientoJornada from '../components/SeguimientoJornada.jsx';
+import CirculosPanel from '../components/panel/CirculosPanel.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { Isotipo } from '../components/Brand.jsx';
 import { Topo } from '../components/Adornos.jsx';
@@ -20,7 +21,7 @@ import { navInstitucion } from '../components/panel/navegacion.js';
 const empty = { titulo: '', descripcion: '', municipioId: '', comunidadId: '', inicio: '', fin: '', cupo: 15, esDemo: false, lenguas: [] };
 const timeToIso = (local) => new Date(local).toISOString();
 const DISPONIBILIDAD = { entre_semana: 'Entre semana', fin_semana: 'Fines de semana', variable: 'Variable' };
-const VISTAS = { general: 'Panel general', jornadas: 'Jornadas', postulaciones: 'Postulaciones', nueva: 'Nueva jornada', seguimiento: 'Seguimiento' };
+const VISTAS = { general: 'Panel general', jornadas: 'Jornadas', postulaciones: 'Postulaciones', nueva: 'Nueva jornada', seguimiento: 'Seguimiento', circulos: 'Círculos de estudio' };
 const BASE = '/panel-institucional';
 const iniciales = (n = '') => n.split(/\s+/).filter((w) => /^[A-ZÁÉÍÓÚÑ]/.test(w)).map((w) => w[0]).join('').slice(0, 3) || 'IN';
 const normal = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -439,8 +440,18 @@ export default function PanelInstitucional() {
     </>;
   }
 
+  function VistaCirculos() {
+    return <>
+      <PanelCabeza kicker="Enseñar · Círculos de estudio" titulo="Círculos de estudio">
+        La jornada encuentra e invita; el círculo enseña. Crea el círculo por pasos, publica sus etapas y decide quién asesora cada una.
+      </PanelCabeza>
+      {mensajes}
+      <CirculosPanel institucionId={selected} catalogo={catalogo} onError={setError} onSuccess={setSuccess} />
+    </>;
+  }
+
   // Se llaman como funciones (no como <Componente/>) para no desmontar formularios ni estados internos en cada cambio.
-  const vistaActual = { general: VistaGeneral, jornadas: VistaJornadas, postulaciones: VistaPostulaciones, nueva: VistaNueva, seguimiento: VistaSeguimiento }[vista];
+  const vistaActual = { general: VistaGeneral, jornadas: VistaJornadas, postulaciones: VistaPostulaciones, nueva: VistaNueva, seguimiento: VistaSeguimiento, circulos: VistaCirculos }[vista];
 
   return <PanelLayout rol="institucion" nav={current ? nav : nav.filter((i) => !i.to.startsWith(BASE))} identidad={identidad}
     titulo={VISTAS[vista]} migas={['Área institucional', current?.nombre || 'Panel institucional']}

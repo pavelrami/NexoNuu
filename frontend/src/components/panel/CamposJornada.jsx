@@ -4,7 +4,7 @@
 // El servidor vuelve a comprobar todo: aquí solo se ayuda a elegir bien.
 
 export const LENGUAS_MAX = 6;
-export const AVISO_DURACION = 'La jornada dura hasta 3 días: difunde e invita.';
+export const AVISO_DURACION = 'La jornada dura hasta 3 días: difunde e invita. El aprendizaje continúa en un círculo de estudio.';
 const PRIORIDAD = { muy_alta: 'Prioridad muy alta', alta: 'Prioridad alta' };
 const pct = (n) => `${Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 })} %`;
 

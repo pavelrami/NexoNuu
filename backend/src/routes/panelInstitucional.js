@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { exigirSesion } from './sesion.js';
+import { institucionAutorizada, municipioDeComunidad } from './comun.js';
 import { sameOriginWrite, limitRequests } from '../lib/limits.js';
 import { validateNewJornada, validInstitutionId, demoHabilitado, puedeGestionarJornada } from '../lib/panelInstitucionalValidation.js';
 import { canManageApplications, validateApplicationDecision, canAcceptWithCapacity } from '../lib/institutionalApplications.js';
@@ -26,25 +27,11 @@ router.use((_req, res, next) => {
 router.use(exigirSesion({ rol: 'representante' }), (req, _res, next) => { req.representanteId = req.cuenta.id; next(); });
 router.use((req, res, next) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? sameOriginWrite(req, res, next) : next());
 
-async function authorizedInstitution(client, institutionId, userId) {
-  const result = await client.query(`SELECT i.id, i.nombre, i.estado_verificacion
-    FROM instituciones i JOIN institucion_usuario iu ON iu.institucion_id=i.id
-    WHERE i.id=$1 AND iu.usuario_id=$2 AND iu.estado='activo'
-      AND i.estado_verificacion='verificada'`, [institutionId, userId]);
-  return result.rows[0] || null;
-}
+// La comprobación de pertenencia vive en comun.js (la usan también los círculos).
+const authorizedInstitution = institucionAutorizada;
 
 const ids = (...values) => values.every(validInstitutionId);
 
-// RN-13: tasa del municipio de la comunidad según la fuente vigente (Censo 2020).
-async function municipioDeComunidad(client, comunidadId) {
-  const r = await client.query(`SELECT c.id, c.municipio_id, mt.tasa, f.tasa_estatal
-    FROM comunidades c
-    LEFT JOIN fuentes_indicador f ON f.vigente
-    LEFT JOIN municipio_tasa mt ON mt.municipio_id=c.municipio_id AND mt.fuente_id=f.id
-    WHERE c.id=$1`, [comunidadId]);
-  return r.rows[0] || null;
-}
 
 // Guarda de 0 a 6 lenguas de la jornada. Comprueba que la lengua exista y que la variante sea de esa lengua.
 // Devuelve null si todo está bien, o el mensaje de error.

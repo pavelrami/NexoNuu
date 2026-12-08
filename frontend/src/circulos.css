@@ -1,0 +1,47 @@
+/* Círculos de estudio (Incremento G). Reutiliza las clases de jornadas y del panel; aquí solo lo propio. */
+.circulos-compromiso{display:flex;align-items:flex-start;gap:8px}
+.circulos-compromiso svg{flex:none;margin-top:3px;color:var(--verde-700)}
+.circulos-filtro{margin-top:16px!important}
+.circulo-card .j-card-body{padding-top:22px}
+.circulo-vacantes{display:flex;align-items:center;gap:6px;font-size:.84rem;font-weight:700;color:var(--verde-800);margin:0 0 12px}
+
+/* Etapas del detalle público */
+.circulo-etapas{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:12px}
+.circulo-etapas li{border:1px solid var(--linea);border-radius:var(--r-md,14px);padding:14px 16px;background:var(--menta-50);display:grid;gap:8px;justify-items:start}
+.circulo-etapas li.is-cerrada{background:#fff;opacity:.75}
+.circulo-etapas p{margin:0;font-size:.9rem}
+.circulo-etapa-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;width:100%}
+.circulo-etapa-cab span{font-size:.84rem;color:var(--tinta-3)}
+.circulo-requisitos{margin:4px 0 8px}
+.circulo-requisitos th{text-align:left;width:38%;font-size:.84rem}
+
+/* Formulario por pasos del panel */
+.circulo-pasos{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.circulo-pasos li{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1.5px solid var(--linea);font-size:.82rem;font-weight:700;color:var(--tinta-3);background:#fff}
+.circulo-pasos li span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--menta-100);color:var(--verde-800);font-size:.78rem}
+.circulo-pasos li.is-hecho{border-color:var(--menta-200);color:var(--verde-800)}
+.circulo-pasos li[aria-current=step]{border-color:var(--verde-700);background:var(--verde-700);color:#fff}
+.circulo-pasos li[aria-current=step] span{background:#fff}
+.circulo-limites{display:flex;gap:8px;align-items:flex-start;background:var(--menta-50);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.circulo-tipo{border:0;padding:0;margin:0;display:grid;gap:10px}
+.circulo-tipo legend{font-weight:700;font-size:.86rem;margin-bottom:8px}
+.circulo-tipo input[type=radio]{width:20px!important;height:20px!important;min-height:0!important;padding:0!important;flex:none;accent-color:var(--verde-700)}
+.circulo-etapa-form{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin:0}
+.circulo-etapa-form legend{font-weight:800;padding:0 6px}
+.circulo-etapa-form .btn{justify-self:start}
+.circulo-resumen{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:0}
+.circulo-resumen dt{font-weight:700;color:var(--tinta-3);font-size:.84rem}
+.circulo-resumen dd{margin:0}
+.circulo-resumen ol{margin:0;padding-left:18px}
+.circulo-avisos{margin:0;padding-left:30px}
+
+/* Solicitudes y cierre de etapa */
+.circulo-solicitudes{border-top:1px dashed var(--linea);margin-top:12px;padding-top:12px}
+.circulo-solicitudes h4,.circulo-cierre h4{margin:0 0 6px;font-size:.98rem}
+.circulo-formacion{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:8px}
+.circulo-formacion label{flex-basis:100%;font-weight:700;font-size:.84rem}
+.circulo-formacion input{width:110px;min-height:40px;padding:8px 10px;border:1.5px solid var(--p-borde-2,#cfd8d4);border-radius:10px;font:inherit}
+.circulo-cierre{margin-top:14px;display:grid;gap:8px}
+.circulo-cierre input{width:100%;min-height:42px;padding:8px 10px;border:1.5px solid var(--p-borde-2,#cfd8d4);border-radius:10px;font:inherit}
+.circulo-cierre .btn{justify-self:start}
+@media (max-width:640px){.circulo-resumen{grid-template-columns:1fr}}

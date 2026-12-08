@@ -202,6 +202,39 @@ try {
       ON CONFLICT (jornada_id, voluntario_id) DO NOTHING`, [jornadaId[titulo], ids.voluntario]);
   }
 
+  // 5b. Versión 2 (Incremento G): un círculo de estudio EN ESPAÑOL, en curso, con una vacante libre.
+  //     La cuenta voluntaria es asesora activa de la etapa 1 (requisitos y 24 h de formación confirmados).
+  //     No se crea un círculo bilingüe: todavía no hay variantes del INALI verificadas [completar].
+  let circuloCreado = false;
+  if ((await client.query("SELECT to_regclass('public.circulos') AS t")).rows[0].t) {
+    const titulo = 'Círculo de estudio de demostración en Coatecas Altas';
+    let circulo = (await client.query('SELECT id FROM circulos WHERE institucion_id=$1 AND titulo=$2', [inst.id, titulo])).rows[0];
+    if (!circulo) {
+      const comunidadId = await cabecera('Coatecas Altas');
+      if (!comunidadId) throw new Error('Falta la comunidad «Coatecas Altas»: aplica la migración 011.');
+      // Empezó hace 30 días (hora de Oaxaca) y dura 9 meses: dentro del límite de 10 (RN-12).
+      circulo = (await client.query(`INSERT INTO circulos (institucion_id, comunidad_id, motivo_sin_jornada, creado_por, titulo, descripcion, tipo,
+          inicio, fin, horario, horas_semana, apoyo_ofrecido, apoyo_detalle, estado, es_demo)
+        SELECT $1,$2,$3,$4,$5,$6,'espanol', d, (d + INTERVAL '9 months')::date, 'Martes y jueves de 17:00 a 19:00', 4, TRUE,
+          'Transporte desde la cabecera municipal (dato ficticio)', 'en_curso', TRUE
+        FROM (SELECT ((now() AT TIME ZONE 'America/Mexico_City')::date - 30) AS d) hoy RETURNING id, inicio::text`,
+      [inst.id, comunidadId, 'Círculo de demostración: la comunidad pidió el grupo directamente a la institución (dato ficticio).',
+        ids.institucion, titulo, `Grupo de personas adultas que aprenden a leer y escribir en español, dos tardes por semana.\n\nCírculo de demostración: no es una convocatoria real.`])).rows[0];
+      // Dos etapas de hasta 4 meses (RN-18), seguidas y dentro del círculo.
+      await client.query(`INSERT INTO circulo_etapas (circulo_id, tipo, orden, modulo, inicio, fin, vacantes) VALUES
+        ($1,'espanol',1,'Módulo 1: La palabra', $2::date, ($2::date + INTERVAL '4 months')::date, 2),
+        ($1,'espanol',2,'Módulo 2: Para empezar', ($2::date + INTERVAL '4 months')::date + 1, ($2::date + INTERVAL '8 months')::date, 2)`,
+      [circulo.id, circulo.inicio]);
+      circuloCreado = true;
+    }
+    const etapa1 = (await client.query('SELECT id FROM circulo_etapas WHERE circulo_id=$1 AND orden=1', [circulo.id])).rows[0];
+    await client.query(`INSERT INTO postulaciones_asesor (etapa_id, voluntario_id, estado, requisitos_confirmados_por, requisitos_confirmados_en,
+        formacion_horas, formacion_confirmada_por, formacion_confirmada_en)
+      VALUES ($1,$2,'activa',$3,now(),24,$3,now()) ON CONFLICT (etapa_id, voluntario_id) DO NOTHING`, [etapa1.id, ids.voluntario, ids.institucion]);
+  } else {
+    console.log('AVISO: falta la migración 012 (círculos de estudio): no se creó el círculo de demostración.');
+  }
+
   // 6. Solo con --retirar-demo-v1: cancela las jornadas de demostracion de la version 1 de la institucion
   //    demostrativa (por titulo exacto). Las solicitudes pendientes se rechazan, como en la moderacion.
   let retiradas = 0;
@@ -240,6 +273,7 @@ try {
   }
   if (retirarV1) console.log(`Jornadas de la versión 1 retiradas: ${retiradas}.`);
   else console.log('Las jornadas de demostración de la versión 1 se conservan. Para cancelarlas: --retirar-demo-v1');
+  console.log(`Círculo de estudio de demostración: ${circuloCreado ? 'creado' : 'ya existía o no se pudo crear'}.`);
   console.log(`Listo: ${creadas} jornadas nuevas, ${COMUNIDADES.length} comunidades revisadas, ${CUENTAS.length} cuentas de demostración (una institución en revisión).`);
   if (process.env.ALLOW_DEMO_POSTULACIONES !== '1') {
     console.log('AVISO: agrega ALLOW_DEMO_POSTULACIONES=1 en backend/.env para que las jornadas de demostración acepten postulaciones.');

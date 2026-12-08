@@ -26,6 +26,7 @@ export function navInstitucion({ vista = null, publicadas = 0, pendientes = 0 } 
     { to: `${B}?vista=postulaciones`, label: 'Postulaciones', icon: 'inbox', activo: vista === 'postulaciones', badge: pendientes ? String(pendientes) : null, badgeSr: `${pendientes} por revisar`, tono: 'alerta' },
     { to: `${B}?vista=nueva`, label: 'Nueva jornada', icon: 'plus', activo: vista === 'nueva' },
     { to: `${B}?vista=seguimiento`, label: 'Seguimiento', icon: 'follow', activo: vista === 'seguimiento' },
+    { to: `${B}?vista=circulos`, label: 'Círculos de estudio', icon: 'book', activo: vista === 'circulos' },
     PUBLICAS,
   ];
 }
@@ -48,5 +49,6 @@ export function navVoluntariado({ esVoluntario = true, pendientes = 0 } = {}) {
     esVoluntario && { to: '/mis-postulaciones', label: 'Mis postulaciones', icon: 'flag', badge: pendientes ? String(pendientes) : null, badgeSr: `${pendientes} en revisión` },
     esVoluntario && { to: '/mi-perfil-voluntario', label: 'Mi perfil', icon: 'user' },
     { to: '/jornadas', label: 'Explorar jornadas', icon: 'calendar', externo: true, activo: false },
+    { to: '/circulos', label: 'Círculos de estudio', icon: 'book', externo: true, activo: false },
   ].filter(Boolean);
 }

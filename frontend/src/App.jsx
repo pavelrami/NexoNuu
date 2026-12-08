@@ -5,6 +5,8 @@ import Footer from './components/Footer.jsx';
 import Home from './pages/Home.jsx';
 import Jornadas from './pages/Jornadas.jsx';
 import DetalleJornada from './pages/DetalleJornada.jsx';
+import Circulos from './pages/Circulos.jsx';
+import DetalleCirculo from './pages/DetalleCirculo.jsx';
 import MisPostulaciones from './pages/MisPostulaciones.jsx';
 import Voluntariado from './pages/Voluntariado.jsx';
 import Instituciones from './pages/Instituciones.jsx';
@@ -63,6 +65,8 @@ export default function App() {
     <Route path="/" element={<Home/>}/>
     <Route path="/jornadas" element={<Jornadas/>}/>
     <Route path="/jornadas/:id" element={<DetalleJornada/>}/>
+    <Route path="/circulos" element={<Circulos/>}/>
+    <Route path="/circulos/:id" element={<DetalleCirculo/>}/>
     <Route path="/voluntariado" element={<Voluntariado/>}/>
     <Route path="/instituciones" element={<Instituciones/>}/>
     <Route path="/seguimiento" element={<Seguimiento/>}/>

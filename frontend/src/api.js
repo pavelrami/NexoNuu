@@ -181,3 +181,32 @@ export const setAdminUsuarioAdmin = (id, accion, motivo) => adminRequest(`usuari
 export const revokeInstitution = (id, motivo) => adminRequest(`instituciones/${encodeURIComponent(id)}/revocar`, { method: 'PATCH', payload: { motivo } });
 export const getAdminJornadas = () => adminRequest('jornadas');
 export const cancelAdminJornada = (id, motivo) => adminRequest(`jornadas/${encodeURIComponent(id)}/cancelar`, { method: 'PATCH', payload: { motivo } });
+
+// Incremento G: círculos de estudio. Público, voluntariado (postulación como asesor) y panel institucional.
+export const getCirculos = ({ signal } = {}) => publicGet('/api/circulos', signal);
+export const getCirculo = (id, { signal } = {}) => publicGet(`/api/circulos/${encodeURIComponent(id)}`, signal);
+async function asesorRequest(path, { method = 'GET', payload } = {}) {
+  const response = await fetch(`/api/postulaciones-asesor${path}`, {
+    method, credentials: 'same-origin',
+    headers: payload ? { 'Content-Type': 'application/json' } : {},
+    body: payload ? JSON.stringify(payload) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const e = new Error(data.message || 'No fue posible completar la solicitud.'); e.code = data.code; throw e; }
+  return data;
+}
+export const getMisPostulacionesAsesor = () => asesorRequest('/mias');
+export const postularAsesor = (etapaId) => asesorRequest('', { method: 'POST', payload: { etapaId } });
+export const retirarPostulacionAsesor = (id) => asesorRequest(`/${encodeURIComponent(id)}/retirar`, { method: 'PATCH' });
+export const bajaPostulacionAsesor = (id) => asesorRequest(`/${encodeURIComponent(id)}/baja`, { method: 'PATCH' });
+
+const circ = (inst, path) => `instituciones/${encodeURIComponent(inst)}/${path}`;
+export const getPanelCirculos = (inst) => representativeRequest(circ(inst, 'circulos'));
+export const createPanelCirculo = (inst, payload) => representativeRequest(circ(inst, 'circulos'), { method: 'POST', payload });
+export const editPanelCirculo = (inst, id, payload) => representativeRequest(circ(inst, `circulos/${encodeURIComponent(id)}`), { method: 'PUT', payload });
+export const estadoPanelCirculo = (inst, id, accion, motivo) => representativeRequest(circ(inst, `circulos/${encodeURIComponent(id)}/estado`), { method: 'PATCH', payload: { accion, motivo } });
+export const cerrarPanelEtapa = (inst, etapaId, payload) => representativeRequest(circ(inst, `etapas/${encodeURIComponent(etapaId)}/cerrar`), { method: 'PATCH', payload });
+export const getPanelEtapaPostulaciones = (inst, etapaId) => representativeRequest(circ(inst, `etapas/${encodeURIComponent(etapaId)}/postulaciones`));
+export const decidirAsesor = (inst, id, estado, requisitosConfirmados) => representativeRequest(circ(inst, `postulaciones-asesor/${encodeURIComponent(id)}/decision`), { method: 'PATCH', payload: { estado, requisitosConfirmados } });
+export const confirmarFormacionAsesor = (inst, id, payload) => representativeRequest(circ(inst, `postulaciones-asesor/${encodeURIComponent(id)}/formacion`), { method: 'PATCH', payload });
+export const bajaAsesorPanel = (inst, id, motivo) => representativeRequest(circ(inst, `postulaciones-asesor/${encodeURIComponent(id)}/baja`), { method: 'PATCH', payload: { motivo } });

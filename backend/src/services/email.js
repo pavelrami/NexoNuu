@@ -178,3 +178,44 @@ export function sendAccesoInstitucionalRetiradoEmail(to, { nombre, institucion, 
     },
   });
 }
+
+// ===== Versión 2 · Incremento G: círculos de estudio y personas asesoras =====
+export function sendAsesorDecisionEmail(to, { nombre, circulo, etapa, estado, institucion }) {
+  const aceptada = estado === 'aceptada';
+  return enviarCorreo({
+    to, etiqueta: 'ASESORIA', subject: aceptada ? `Te aceptaron como asesor(a) · ${circulo}` : `Actualización de tu postulación · ${circulo}`,
+    contenido: {
+      titulo: aceptada ? 'Tu postulación como asesor(a) fue aceptada' : 'Tu postulación no fue aceptada esta vez',
+      saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
+      parrafos: aceptada
+        ? [`${institucion} te aceptó para la etapa «${etapa}» del círculo «${circulo}».`,
+          'Antes de comenzar, la institución confirmará tu formación inicial. El compromiso es por etapa: al terminarla puedes postularte a la siguiente.']
+        : [`${institucion} revisó tu postulación para «${circulo}» y en esta ocasión no pudo aceptarla.`, 'Puedes revisar otras vacantes en Nexo Ñuu.'],
+      boton: { texto: 'Ver mis postulaciones', url: `${APP_URL()}/mis-postulaciones` },
+    },
+  });
+}
+
+export function sendAsesorBajaEmail(to, { nombre, circulo, institucion, motivo }) {
+  return enviarCorreo({
+    to, etiqueta: 'ASESORIA', subject: `Cambio en tu participación · ${circulo}`,
+    contenido: {
+      titulo: 'Tu participación en el círculo terminó',
+      saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
+      parrafos: [`${institucion} registró tu baja del círculo «${circulo}».`, `Motivo: ${motivo}`, 'Gracias por tu apoyo. Puedes postularte a otras vacantes cuando quieras.'],
+      boton: { texto: 'Ver mis postulaciones', url: `${APP_URL()}/mis-postulaciones` },
+    },
+  });
+}
+
+export function sendCirculoCanceladoEmail(to, { nombre, circulo, institucion, motivo }) {
+  return enviarCorreo({
+    to, etiqueta: 'ASESORIA', subject: `Círculo cancelado · ${circulo}`,
+    contenido: {
+      titulo: 'El círculo de estudio se canceló',
+      saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
+      parrafos: [`${institucion} canceló el círculo «${circulo}».`, `Motivo: ${motivo}`, 'Tu postulación quedó cerrada. Puedes revisar otras vacantes en Nexo Ñuu.'],
+      boton: { texto: 'Ver círculos de estudio', url: `${APP_URL()}/circulos` },
+    },
+  });
+}
