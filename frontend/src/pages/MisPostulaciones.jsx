@@ -5,7 +5,7 @@ import { retirarPostulacion, getMisPostulacionesAsesor, retirarPostulacionAsesor
 import { TIPO, COMPROMISO, dia } from '../utils/circulos.js';
 import { Icon } from '../components/Icons.jsx';
 import { entradaPanel } from '../components/panel/PanelLayout.jsx';
-import { PanelCabeza, Tarjeta, Filtros, EstadoPostulacion, Chip, Vacio, Mensajes, fechaCorta, hora } from '../components/panel/piezas.jsx';
+import { Tarjeta, Filtros, EstadoPostulacion, Chip, Vacio, Mensajes, fechaCorta, hora } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
 import { esVigente, SITUACION } from '../utils/postulaciones.js';
 
@@ -56,10 +56,6 @@ export default function MisPostulaciones() {
   const visibles = filtro === 'todas' ? filas : filas.filter(GRUPOS[filtro]);
 
   return <div ref={ref}>
-    <PanelCabeza kicker="Conectar · Mi participación" titulo="Mis postulaciones"
-      acciones={<Link className="btn btn-primary" to="/jornadas"><Icon name="search" size={17} /> Buscar más jornadas</Link>}>
-      Consulta tus solicitudes. Solo la persona que representa a una institución verificada puede aceptarlas o rechazarlas, y te avisamos por correo.
-    </PanelCabeza>
     <Mensajes error={(tipo === 'jornadas' ? postulaciones.error : asesor.error) || aviso.error} exito={aviso.exito} />
     <div className="tabs-rapidas" role="group" aria-label="Tipo de postulación">
       <button type="button" className={`tab${tipo === 'jornadas' ? ' is-active' : ''}`} aria-pressed={tipo === 'jornadas'} onClick={() => setParams({})}>
@@ -71,7 +67,7 @@ export default function MisPostulaciones() {
     {tipo === 'circulos' ? <Tarjeta titulo="Postulaciones como persona asesora" icono="book" sub={COMPROMISO}>
       {asesor.cargando ? <p className="p-cargando" role="status">Consultando postulaciones…</p>
         : asesor.filas.length === 0 ? <Vacio icono="book" titulo="Aún no te postulas a un círculo"
-          accion={<Link className="btn btn-primary btn-sm" to="/circulos">Ver círculos de estudio <Icon name="arrow" size={15} /></Link>}>
+          accion={<Link className="btn btn-primary btn-sm" to="/mi-espacio/circulos">Ver círculos de estudio <Icon name="arrow" size={15} /></Link>}>
           En un círculo te postulas por etapa. La institución comprueba tus requisitos y confirma tu formación antes de que empieces.</Vacio>
         : <div className="p-tabla-marco"><table className="p-tabla">
           <thead><tr><th scope="col">Círculo y etapa</th><th scope="col">Institución</th><th scope="col">Fechas</th><th scope="col">Estado</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
@@ -82,7 +78,7 @@ export default function MisPostulaciones() {
             <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} /></span>
               {p.estado === 'aceptada' && <small>Falta que la institución confirme tu formación inicial.</small>}</td>
             <td className="p-celda-accion"><span className="p-acciones" style={{ justifyContent: 'flex-end' }}>
-              {['publicado', 'en_curso'].includes(p.estadoCirculo) && <Link className="btn btn-outline btn-sm" to={`/circulos/${p.circuloId}`}>Ver círculo</Link>}
+              {['publicado', 'en_curso'].includes(p.estadoCirculo) && <Link className="btn btn-outline btn-sm" to={`/mi-espacio/circulos/${p.circuloId}`}>Ver círculo</Link>}
               {p.estado === 'pendiente' && <button type="button" className="btn btn-outline btn-sm btn-peligro" disabled={trabajando !== null} onClick={() => cambiarAsesor(p, 'retirar')}>Retirar</button>}
               {['aceptada', 'activa'].includes(p.estado) && <button type="button" className="btn btn-outline btn-sm btn-peligro" disabled={trabajando !== null} onClick={() => cambiarAsesor(p, 'baja')}>Darme de baja</button>}
             </span></td>
@@ -96,7 +92,7 @@ export default function MisPostulaciones() {
       ]} />}>
       {postulaciones.cargando ? <p className="p-cargando" role="status">Consultando solicitudes…</p>
         : filas.length === 0 ? <Vacio icono="flag" titulo="Aún no tienes postulaciones"
-          accion={<Link className="btn btn-primary btn-sm" to="/jornadas">Explorar jornadas <Icon name="arrow" size={15} /></Link>}>
+          accion={<Link className="btn btn-primary btn-sm" to="/mi-espacio/jornadas">Explorar jornadas <Icon name="arrow" size={15} /></Link>}>
           Cuando te postules a una jornada, aquí verás su estado.</Vacio>
         : visibles.length === 0 ? <Vacio icono="search" titulo="Nada en este filtro">Prueba con otro estado.</Vacio>
         : <div className="p-tabla-marco"><table className="p-tabla">
@@ -111,7 +107,7 @@ export default function MisPostulaciones() {
               {(esVigente(p) || !['pendiente', 'aceptada'].includes(p.estado)) && <EstadoPostulacion estado={p.estado} />}
               {SITUACION[p.situacion] && <Chip tono={SITUACION[p.situacion][1]}>{SITUACION[p.situacion][0]}</Chip>}</span></td>
             <td className="p-celda-accion"><span className="p-acciones" style={{ justifyContent: 'flex-end' }}>
-              {esVigente(p) && <Link className="btn btn-outline btn-sm" to={`/jornadas/${p.jornadaId}`}>Ver jornada</Link>}
+              {esVigente(p) && <Link className="btn btn-outline btn-sm" to={`/mi-espacio/jornadas/${p.jornadaId}`}>Ver jornada</Link>}
               {p.estado === 'pendiente' && esVigente(p) && <button type="button" className="btn btn-outline btn-sm btn-peligro" disabled={trabajando !== null} onClick={() => retirar(p.id)}>
                 {trabajando === p.id ? 'Retirando…' : 'Retirar'}</button>}
             </span></td>

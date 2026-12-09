@@ -387,10 +387,13 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   const vistaActual = { resumen: vistaResumen, solicitudes: vistaSolicitudes, instituciones: vistaInstituciones, usuarios: vistaUsuarios, jornadas: vistaJornadas }[vista];
 
   return <PanelLayout rol="admin" nav={nav} identidad={identidad}
-    titulo={`Hola, ${user?.nombre || ''}`} migas={['Administración', VISTAS[vista]]}
+    titulo={VISTAS[vista]}
     cifras={resumen ? [{ etiqueta: 'Voluntariado', valor: resumen.voluntarios }, { etiqueta: 'Aceptados', valor: resumen.postulaciones_aceptadas }] : undefined}
     buscar={{ placeholder: 'Buscar usuarios…', onSubmit: (texto) => ir('usuarios', { buscar: texto }) }}
-    avisos={{ n: nSolicitudes, to: '/admin?vista=solicitudes', label: nSolicitudes ? `${nSolicitudes} solicitudes por revisar` : 'Sin solicitudes pendientes' }}>
+    avisos={[
+      ...pendientesInst.map((i) => ({ id: `ai${i.id}`, texto: 'Institución por verificar', sub: i.nombre, to: '/admin?vista=solicitudes' })),
+      ...pendientesRep.map((r) => ({ id: `ar${r.inst.id}-${r.correo}`, texto: `${r.nombre} quiere representar una institución`, sub: r.inst.nombre, to: '/admin?vista=solicitudes' })),
+    ]}>
     <div ref={ref}>
       {vista === 'resumen' && <h1 className="sr-only">Panel de administración · Resumen global</h1>}
       {cargando ? <p className="p-cargando" role="status">Consultando información…</p>

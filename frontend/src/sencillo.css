@@ -195,3 +195,34 @@ form input[type=radio],form input[type=checkbox]{width:18px;height:18px;accent-c
 
 /* ---------- Fuentes plegables ---------- */
 .p-fuentes summary{cursor:pointer;font-size:.85rem;color:var(--tinta-3);font-weight:600}
+
+/* ---------- Paneles ---------- */
+.p-top{gap:12px}
+.p-top-titulo{flex:1}
+.p-top-h{font-size:1.25rem;font-weight:700;margin:0}
+.p-top-acciones{display:flex;align-items:center;gap:4px}
+.p-side-topo{display:none}
+/* Páginas públicas abiertas dentro del panel */
+.p-main .container{max-width:none;padding-inline:0}
+.p-main .page-hero{padding-top:0}
+.p-main .detalle-jornada,.p-main .inner-page{padding-top:0}
+
+/* Inicio del voluntariado: cuatro pasos */
+.p-pasos{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.p-pasos li{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:18px;background:#fff;border:1px solid var(--linea);border-radius:12px}
+.p-pasos li strong{font-size:1.05rem}
+.p-pasos li small{color:var(--tinta-3);flex:1}
+.p-pasos .btn{margin-top:8px}
+.p-paso-n{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--verde-700);color:#fff;font-weight:800}
+.p-pasos li.is-hecho .p-paso-n{background:var(--ok-bg);color:var(--ok)}
+@media (max-width:1100px){.p-pasos{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.p-pasos{grid-template-columns:1fr}}
+
+/* Inicio institucional: accesos grandes */
+.p-mosaicos{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.p-mosaico{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:140px;padding:18px;border-radius:12px;background:var(--verde-700);color:#fff;text-align:center;font-weight:700}
+.p-mosaico:hover{background:var(--verde-900)}
+.p-mosaico strong{font-size:2rem;line-height:1}
+.p-mosaico--alerta{background:#a8432a}
+.p-mosaico--alerta:hover{background:#8c3826}
+@media (max-width:900px){.p-mosaicos{grid-template-columns:1fr 1fr}}

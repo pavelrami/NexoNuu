@@ -57,11 +57,10 @@ export function navRevisor() {
 export function navVoluntariado({ esVoluntario = true, pendientes = 0 } = {}) {
   return [
     { to: '/mi-espacio', label: 'Inicio', icon: 'grid', end: true },
+    esVoluntario && { to: '/mi-espacio/jornadas', label: 'Jornadas', icon: 'calendar' },
+    esVoluntario && { to: '/mi-espacio/circulos', label: 'Círculos de estudio', icon: 'book' },
     esVoluntario && { to: '/mis-postulaciones', label: 'Mis postulaciones', icon: 'flag', badge: pendientes ? String(pendientes) : null, badgeSr: `${pendientes} en revisión` },
+    esVoluntario && { to: '/mis-avances', label: 'Mis avances', icon: 'layers' },
     esVoluntario && { to: '/mi-perfil-voluntario', label: 'Mi perfil', icon: 'user' },
-    esVoluntario && { to: '/mi-capacitacion', label: 'Mi capacitación', icon: 'layers' },
-    esVoluntario && { to: '/mis-evaluaciones', label: 'Mis evaluaciones', icon: 'activity' },
-    { to: '/jornadas', label: 'Explorar jornadas', icon: 'calendar', externo: true, activo: false },
-    { to: '/circulos', label: 'Círculos de estudio', icon: 'book', externo: true, activo: false },
   ].filter(Boolean);
 }

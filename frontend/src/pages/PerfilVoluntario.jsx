@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import '../perfil-voluntario.css';
 import { Link } from 'react-router-dom';
 import { getVolunteerCatalogs, getVolunteerProfile, saveVolunteerProfile } from '../api.js';
-import { PanelCabeza } from '../components/panel/piezas.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { Chip } from '../components/panel/piezas.jsx';
 
 const EMPTY_PROFILE = {
   comunidadId: '', disponibilidad: 'variable', biografia: '', habilidades: [], lenguas: []
 };
 
 export default function PerfilVoluntario() {
+  const { user } = useAuth();
   const [catalogs, setCatalogs] = useState({ comunidades: [], habilidades: [], lenguas: [], variantes: [] });
   const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [loading, setLoading] = useState(true);
@@ -95,10 +97,7 @@ export default function PerfilVoluntario() {
   if (loading) return <p className="p-cargando" role="status">Cargando tu perfil de voluntariado…</p>;
 
   return <div>
-    <PanelCabeza kicker="Conectar · Mi perfil" titulo="Mi perfil de voluntariado"
-      acciones={<Link to="/mi-espacio" className="btn btn-outline">Volver al inicio</Link>}>
-      Comparte únicamente la información con la que deseas colaborar. Tu perfil no se muestra públicamente: solo lo ve la institución de la jornada a la que te postulas. Las lenguas son autodeclaradas, no una certificación.
-    </PanelCabeza>
+    <p className="p-nota">Solo lo ve la institución de la jornada a la que te postulas.</p>
 
     {error && <p className="auth-error" role="alert">{error}</p>}
     <form className="volunteer-form" onSubmit={submit}>
@@ -125,7 +124,6 @@ export default function PerfilVoluntario() {
 
       <div className="volunteer-section">
         <h2>Habilidades y formas de apoyar</h2>
-        <p className="auth-muted">Puedes seleccionar varias opciones. Las habilidades declaradas no acreditan formación profesional.</p>
         <div className="volunteer-skills">
           {catalogs.habilidades.map(h => <label className="volunteer-check" key={h.id}>
             <input type="checkbox" checked={profile.habilidades.includes(String(h.id))} onChange={() => toggleSkill(String(h.id))}/>
@@ -137,7 +135,7 @@ export default function PerfilVoluntario() {
 
       <div className="volunteer-section">
         <h2>Lenguas y variantes</h2>
-        <p className="auth-muted">Indica solo lenguas que realmente hablas. La variante es opcional y aparecerá cuando esté revisada y registrada en el catálogo.</p>
+        <p className="auth-muted">Solo las que hablas. La variante es opcional.</p>
         <div className="volunteer-language-list">
           {profile.lenguas.map((row, index) => {
             const options = catalogs.variantes.filter(item => String(item.lenguaId) === row.lenguaId);
@@ -187,5 +185,11 @@ export default function PerfilVoluntario() {
         {message && <p className="auth-success" role="status">{message}</p>}
       </div>
     </form>
+
+    <section className="volunteer-section" aria-labelledby="seguridad-t">
+      <h2 id="seguridad-t">Seguridad</h2>
+      <p>{user?.correo} <Chip tono="ok">Correo verificado</Chip></p>
+      <Link className="btn btn-outline" to="/olvide-contrasena">Cambiar contraseña</Link>
+    </section>
   </div>;
 }

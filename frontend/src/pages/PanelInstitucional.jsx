@@ -8,15 +8,11 @@ import SeguimientoJornada from '../components/SeguimientoJornada.jsx';
 import CirculosPanel from '../components/panel/CirculosPanel.jsx';
 import CapacitacionesPanel from '../components/panel/CapacitacionesPanel.jsx';
 import { Icon } from '../components/Icons.jsx';
-import { Isotipo } from '../components/Brand.jsx';
-import { Topo } from '../components/Adornos.jsx';
 import PanelLayout, { entradaPanel } from '../components/panel/PanelLayout.jsx';
-import { claveRegion } from '../components/panel/MapaOaxaca.jsx';
-import { Kpi, Tarjeta, Chip, EstadoJornada, EstadoPostulacion, Vacio, Mensajes, PanelCabeza, Filtros, Avatar,
-  diaCorto, fechaCorta, fechaHora, hora, haceCuanto, plural, porMes, saludo } from '../components/panel/piezas.jsx';
+import { Tarjeta, Chip, EstadoJornada, EstadoPostulacion, Vacio, Mensajes, PanelCabeza, Filtros, Avatar,
+  diaCorto, fechaCorta, fechaHora, hora, haceCuanto, plural } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
 import { scrollToTop, scrollToElement } from '../motion/motion.js';
-import { REGIONES } from '../data/fuentes.js';
 import { navInstitucion } from '../components/panel/navegacion.js';
 
 const empty = { titulo: '', descripcion: '', municipioId: '', comunidadId: '', inicio: '', fin: '', cupo: 15, esDemo: false, lenguas: [] };
@@ -173,19 +169,8 @@ export default function PanelInstitucional() {
   const publicadas = jornadas.filter((j) => j.estado === 'publicada');
   const suma = (lista, k) => lista.reduce((n, j) => n + Number(j[k] || 0), 0);
   const pendientesTotal = suma(jornadas, 'pendientes');
-  const aceptadasTotal = suma(jornadas, 'aceptadas');
-  const recibidasTotal = suma(jornadas, 'total_postulaciones');
-  const cupoPub = suma(publicadas, 'cupo');
-  const aceptPub = suma(publicadas, 'aceptadas');
-  const pctCupo = cupoPub ? (aceptPub / cupoPub) * 100 : 0;
-  const porRegion = {};
-  publicadas.forEach((j) => { const k = claveRegion(j.region || ''); if (k) porRegion[k] = (porRegion[k] || 0) + 1; });
-  const nRegiones = Object.keys(porRegion).length;
   const ahora = Date.now();
   const enCurso = jornadas.filter((j) => ['publicada', 'cerrada'].includes(j.estado));
-  const proximaJ = enCurso.filter((j) => new Date(j.inicio).getTime() > ahora).sort((a, b) => new Date(a.inicio) - new Date(b.inicio))[0];
-  const finSpark = jornadas.length ? new Date(Math.max(...jornadas.map((j) => new Date(j.inicio).getTime()))) : new Date();
-  const sparkJ = porMes(jornadas.map((j) => j.inicio), 6, finSpark);
   const fechas = enCurso.flatMap((j) => [{ j, tipo: 'Inicia', f: j.inicio }, { j, tipo: 'Termina', f: j.fin }])
     .filter((e) => new Date(e.f).getTime() > ahora).sort((a, b) => new Date(a.f) - new Date(b.f)).slice(0, 4);
   const conSeguimiento = jornadas.filter((j) => j.gestionable && ['publicada', 'cerrada', 'finalizada'].includes(j.estado));
@@ -211,60 +196,27 @@ export default function PanelInstitucional() {
 
   // ---- Vistas ----
   function VistaGeneral() {
-    const texto = publicadas.length
-      ? `Gestión institucional de alfabetización. Coordinas ${plural(publicadas.length, 'jornada publicada', 'jornadas publicadas')} en ${plural(nRegiones, 'región', 'regiones')} con ${plural(aceptadasTotal, 'persona voluntaria aceptada', 'personas voluntarias aceptadas')}.`
-      : 'Todavía no tienes jornadas publicadas. Crea una, revísala y publícala para empezar a recibir postulaciones.';
+    const accesos = [
+      { to: `${BASE}?vista=postulaciones`, icon: 'inbox', t: 'Por revisar', n: pendientesTotal, alerta: pendientesTotal > 0 },
+      { to: `${BASE}?vista=jornadas`, icon: 'calendar', t: 'Mis jornadas', n: vivas.length },
+      { to: `${BASE}?vista=nueva`, icon: 'plus', t: 'Nueva jornada' },
+      { to: `${BASE}?vista=circulos`, icon: 'book', t: 'Círculos de estudio' },
+    ];
     return <>
-      <section className="p-bienvenida" data-panel-card>
-        <Topo seed={12} />
-        <div>
-          <h1>{saludo()}, {current.nombre}</h1>
-          <p>{texto}</p>
-          <div className="p-chips">
-            {REGIONES.filter((r) => porRegion[r.clave]).map((r) => <Chip key={r.clave} tono="blanco" icono="pin">{r.nombre} ({porRegion[r.clave]})</Chip>)}
-            {proximaJ && <Chip tono="blanco" icono="calendar">Próxima jornada: {fechaCorta(proximaJ.inicio)} · {proximaJ.comunidad}</Chip>}
-          </div>
-        </div>
-        <span className="p-bienvenida-arte" aria-hidden="true" data-draw><Isotipo /></span>
-      </section>
-
-      <section className="p-kpis p-kpis--3" aria-label="Indicadores de la institución">
-        <Kpi icono="calendar" etiqueta="Jornadas activas" valor={publicadas.length} unidad={publicadas.length === 1 ? 'jornada' : 'jornadas'}
-          sub={`${plural(cuenta('borrador'), 'borrador', 'borradores')} · ${plural(cuenta('cerrada'), 'cerrada', 'cerradas')} · ${plural(cuenta('finalizada'), 'finalizada', 'finalizadas')}`}
-          spark={sparkJ} sparkEtiqueta="Jornadas por mes de inicio, últimos seis meses"
-          hilo={vivas.length ? (publicadas.length / vivas.length) * 100 : 0} hiloEtiqueta="Jornadas publicadas del total vigente" />
-        <Kpi icono="inbox" etiqueta="Postulaciones recibidas" valor={pendientesTotal} unidad={pendientesTotal === 1 ? 'pendiente' : 'pendientes'}
-          sub={`${plural(recibidasTotal, 'recibida', 'recibidas')} en total · ${plural(aceptadasTotal, 'aceptada', 'aceptadas')}`}
-          pie={<>{pendientesTotal ? <Chip tono="alerta" icono="info">Requieren revisión</Chip> : <Chip tono="ok" icono="check">Todo al día</Chip>}
-            <Link className="p-link" to={`${BASE}?vista=postulaciones`}>Ver postulaciones <Icon name="arrow" size={14} /></Link></>} />
-        <Kpi icono="follow" etiqueta="Cupo cubierto" valor={Math.round(pctCupo)} unidad="%"
-          sub={cupoPub ? `${aceptPub} de ${cupoPub} lugares en jornadas publicadas` : 'Sin jornadas publicadas todavía'}
-          hilo={pctCupo} hiloEtiqueta="Cupo cubierto en jornadas publicadas" />
-      </section>
+      <h1 className="sr-only">{current.nombre}</h1>
+      <nav className="p-mosaicos" aria-label="Accesos">
+        {accesos.map((m) => <Link key={m.t} to={m.to} className={`p-mosaico${m.alerta ? ' p-mosaico--alerta' : ''}`}>
+          <Icon name={m.icon} size={28} />
+          {m.n != null && <strong>{m.n}</strong>}
+          <span>{m.t}</span>
+        </Link>)}
+      </nav>
 
       <div className="p-grid">
         <div className="p-col">
-          <Tarjeta titulo="Gestión de jornadas y convocatorias vigentes" icono="list"
-            accion={<Link className="p-link" to={`${BASE}?vista=jornadas`}>Ver todas <Icon name="arrow" size={14} /></Link>}>
-            {loadingJ && !jornadas.length ? <p className="p-cargando" role="status">Consultando jornadas…</p>
-              : vivas.length === 0 ? <Vacio icono="calendar" titulo="Aún no hay jornadas">Crea la primera: se guarda como borrador hasta que la publiques.</Vacio>
-              : <div className="p-tabla-marco"><table className="p-tabla">
-                <thead><tr><th scope="col">Jornada y estado</th><th scope="col">Voluntarios</th><th scope="col">Por revisar</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
-                <tbody>{vivas.slice(0, 6).map((j) => <tr key={j.id}>
-                  <td className="p-celda-t"><strong>{j.titulo}</strong><small>{j.comunidad} · {j.region || j.municipio}</small>
-                    <span className="p-chips"><EstadoJornada estado={j.estado} inicio={j.inicio} /></span></td>
-                  <td data-label="Voluntarios" className="p-num">{j.aceptadas}/{j.cupo}<small>aceptadas</small></td>
-                  <td data-label="Por revisar" className="p-num">{j.pendientes}<small>{Number(j.pendientes) === 1 ? 'pendiente' : 'pendientes'}</small></td>
-                  <td className="p-celda-accion"><Link className="p-link" to={`${BASE}?vista=jornadas&j=${j.id}`}>Gestionar <Icon name="arrow" size={14} /></Link></td>
-                </tr>)}</tbody>
-              </table></div>}
-            <Link className="btn btn-primary p-btn-ancho" to={`${BASE}?vista=nueva`}><Icon name="plus" size={18} /> Crear nueva jornada</Link>
-          </Tarjeta>
-        </div>
-        <div className="p-col">
-          <Tarjeta titulo="Postulaciones recientes por revisar" icono="users">
+          <Tarjeta titulo="Personas por revisar" icono="users">
             {recientes.cargando ? <p className="p-cargando" role="status">Consultando postulaciones…</p>
-              : recientes.lista.length === 0 ? <Vacio icono="check" titulo="Sin postulaciones pendientes">Cuando alguien se postule a tus jornadas, aparecerá aquí.</Vacio>
+              : recientes.lista.length === 0 ? <Vacio icono="check" titulo="Nadie por revisar" />
               : <ul className="p-lista p-lista--apilada">{recientes.lista.slice(0, 4).map((p) => <li key={`${p.jornadaId}-${p.id}`}>
                 <Avatar nombre={p.voluntario} size={40} />
                 <span className="p-lista-txt"><strong>{p.voluntario}</strong><small>{p.jornada}</small><small>{p.comunidad ? `${p.comunidad} · ` : ''}Se postuló {haceCuanto(p.creadaEn)}</small></span>
@@ -274,12 +226,14 @@ export default function PanelInstitucional() {
               </li>)}</ul>}
             {recientes.lista.length > 4 && <Link className="p-link" to={`${BASE}?vista=postulaciones`}>Ver las {recientes.lista.length} pendientes <Icon name="arrow" size={14} /></Link>}
           </Tarjeta>
+        </div>
+        <div className="p-col">
           <Tarjeta titulo="Próximas fechas" icono="clock">
             {fechas.length ? <ol className="p-agenda">{fechas.map((e) => <li key={`${e.j.id}-${e.tipo}`}>
               <span className="p-agenda-cuando">{diaCorto(e.f)}<small>{hora(e.f)}</small></span>
               <span className={`p-agenda-nodo${e.tipo === 'Termina' ? ' p-agenda-nodo--aviso' : ''}`} aria-hidden="true" />
               <span className="p-agenda-que"><strong>{e.tipo}: {e.j.titulo}</strong><small>{e.j.comunidad}, {e.j.municipio}</small></span>
-            </li>)}</ol> : <Vacio icono="calendar" titulo="Sin fechas próximas">Las fechas de inicio y cierre de tus jornadas publicadas aparecerán aquí.</Vacio>}
+            </li>)}</ol> : <Vacio icono="calendar" titulo="Sin fechas próximas" />}
           </Tarjeta>
         </div>
       </div>
@@ -465,9 +419,9 @@ export default function PanelInstitucional() {
   const vistaActual = { general: VistaGeneral, jornadas: VistaJornadas, postulaciones: VistaPostulaciones, nueva: VistaNueva, seguimiento: VistaSeguimiento, circulos: VistaCirculos, capacitaciones: VistaCapacitaciones }[vista];
 
   return <PanelLayout rol="institucion" nav={current ? nav : nav.filter((i) => !i.to.startsWith(BASE))} identidad={identidad}
-    titulo={VISTAS[vista]} migas={['Área institucional', current?.nombre || 'Panel institucional']}
-    buscar={current ? { placeholder: 'Buscar jornadas por título o comunidad…', onSubmit: (texto) => ir('jornadas', { buscar: texto }) } : undefined}
-    avisos={current ? { n: pendientesTotal, to: `${BASE}?vista=postulaciones`, label: pendientesTotal ? `${pendientesTotal} postulaciones por revisar` : 'Sin postulaciones pendientes' } : undefined}>
+    titulo={VISTAS[vista] === 'Panel general' ? 'Inicio' : VISTAS[vista]}
+    buscar={current ? { placeholder: 'Jornada o comunidad', onSubmit: (texto) => ir('jornadas', { buscar: texto }) } : undefined}
+    avisos={current ? recientes.lista.map((p) => ({ id: `ip${p.jornadaId}-${p.id}`, texto: `${p.voluntario} se postuló`, sub: p.jornada, to: `${BASE}?vista=postulaciones&j=${p.jornadaId}` })) : undefined}>
     <div ref={ref}>
       {loading ? <p className="p-cargando" role="status">Consultando permisos…</p>
         : instituciones.length === 0 ? <>

@@ -4,12 +4,20 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { getMisPostulaciones } from '../../api.js';
 import { Icon } from '../Icons.jsx';
 import PanelLayout from './PanelLayout.jsx';
-import { primerNombre } from './piezas.jsx';
 import { navAdmin, navInstitucion, navVoluntariado, panelDe, rolPrincipal } from './navegacion.js';
 import { esVigente } from '../../utils/postulaciones.js';
 
-const SECCION = { '/mi-espacio': 'Inicio', '/mis-postulaciones': 'Mis postulaciones', '/mi-perfil-voluntario': 'Mi perfil', '/mi-capacitacion': 'Mi capacitación', '/mis-evaluaciones': 'Mis evaluaciones' };
-const AREA = { voluntario: 'Mi espacio', institucion: 'Área institucional', admin: 'Administración' };
+const SECCIONES = [['/mi-espacio/jornadas', 'Jornadas'], ['/mi-espacio/circulos', 'Círculos de estudio'], ['/mi-espacio/sedes', 'Sedes en el mapa'],
+  ['/mis-postulaciones', 'Mis postulaciones'], ['/mi-perfil-voluntario', 'Mi perfil'], ['/mis-avances', 'Mis avances']];
+const seccionDe = (ruta) => SECCIONES.find(([r]) => ruta.startsWith(r))?.[1] || 'Inicio';
+
+// Avisos del voluntariado: cada respuesta de una institución a una postulación.
+function avisosDe(filas) {
+  return filas.filter((p) => ['aceptada', 'rechazada'].includes(p.estado))
+    .sort((a, b) => new Date(b.actualizadaEn || 0) - new Date(a.actualizadaEn || 0)).slice(0, 15)
+    .map((p) => ({ id: `p${p.id}-${p.estado}`, texto: p.estado === 'aceptada' ? 'Te aceptaron en una jornada' : 'No te aceptaron en una jornada',
+      sub: p.titulo, to: `/mi-espacio/jornadas/${p.jornadaId}` }));
+}
 
 // Marco de las páginas de cuenta. Mi espacio, Mis postulaciones y Mi perfil son solo de voluntariado.
 export default function CuentaShell() {
@@ -31,8 +39,7 @@ export default function CuentaShell() {
   useEffect(() => { recargar(); }, [recargar]);
 
   const pendientes = post.filas.filter((p) => p.estado === 'pendiente' && esVigente(p)).length;
-  const seccion = SECCION[pathname] || 'Inicio';
-  const comun = { titulo: `Hola, ${primerNombre(user?.nombre)}`, migas: [AREA[rol] || 'Mi cuenta', seccion] };
+  const comun = { titulo: seccionDe(pathname) };
 
   if (rol === 'institucion') {
     return <PanelLayout rol="institucion" nav={navInstitucion()} {...comun}
@@ -49,13 +56,9 @@ export default function CuentaShell() {
     </PanelLayout>;
   }
   return <PanelLayout rol="voluntario" nav={navVoluntariado({ esVoluntario, pendientes })} {...comun}
-    identidad={<div className="p-ident">
-      <span className="p-ident-logo p-ident-logo--rombo"><Icon name="connect" size={20} /></span>
-      <span className="p-ident-txt"><strong>{esVoluntario ? 'Voluntariado' : 'Mi cuenta'}</strong>
-        <small><i className="p-punto" aria-hidden="true" /> Correo verificado</small></span>
-    </div>}
-    buscar={{ placeholder: 'Buscar jornadas, comunidades o instituciones…', onSubmit: (q) => navigate(q ? `/jornadas?buscar=${encodeURIComponent(q)}` : '/jornadas') }}
-    avisos={esVoluntario ? { n: pendientes, to: '/mis-postulaciones', label: pendientes ? `${pendientes} postulaciones en revisión` : 'Sin avisos nuevos: ver mis postulaciones' } : undefined}>
+    cuenta={esVoluntario ? [{ to: '/mi-perfil-voluntario', label: 'Mi perfil', icon: 'user' }] : []}
+    buscar={{ placeholder: 'Jornada, comunidad o municipio', onSubmit: (q) => navigate(q ? `/mi-espacio/jornadas?buscar=${encodeURIComponent(q)}` : '/mi-espacio/jornadas') }}
+    avisos={esVoluntario ? avisosDe(post.filas) : undefined}>
     <Outlet context={{ postulaciones: post, recargar }} />
   </PanelLayout>;
 }
