@@ -247,34 +247,7 @@ router.patch('/usuarios/:id/admin', limitRequests({ prefix: 'admin-rol', max: 20
   finally { client.release(); }
 });
 
-// Incremento H: la administración asigna o retira el rol revisor_contenido, con motivo (decisiones_usuarios).
-// El revisor puede sumarse a otra cuenta; RN-24 se comprueba en cada revisión, no aquí.
-router.patch('/usuarios/:id/revisor', limitRequests({ prefix: 'admin-revisor', max: 20, windowMs: 60000 }), async (req, res) => {
-  if (!validId(req.params.id)) return res.status(400).json({ code: 'ID_INVALIDO', message: 'Usuario inválido.' });
-  const accion = req.body?.accion;
-  const motivo = typeof req.body?.motivo === 'string' ? req.body.motivo.trim() : '';
-  if (!['otorgar', 'retirar'].includes(accion) || motivo.length < 10 || motivo.length > 1000) {
-    return res.status(400).json({ code: 'DATOS_INVALIDOS', message: 'Indica otorgar o retirar y un motivo de 10 a 1000 caracteres.' });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const user = await client.query('SELECT id, estado, correo_verificado_en FROM usuarios WHERE id=$1 FOR UPDATE', [req.params.id]);
-    if (!user.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ code: 'NO_ENCONTRADO', message: 'Usuario no encontrado.' }); }
-    if (accion === 'otorgar' && (user.rows[0].estado !== 'activo' || !user.rows[0].correo_verificado_en)) {
-      await client.query('ROLLBACK'); return res.status(409).json({ code: 'CUENTA_NO_ACTIVA', message: 'Solo una cuenta activa y con correo verificado puede revisar contenido.' });
-    }
-    const changed = accion === 'otorgar'
-      ? await client.query(`INSERT INTO usuario_rol(usuario_id,rol_id) SELECT $1,id FROM roles WHERE codigo='revisor_contenido' ON CONFLICT DO NOTHING RETURNING rol_id`, [req.params.id])
-      : await client.query(`DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='revisor_contenido') RETURNING rol_id`, [req.params.id]);
-    if (!changed.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ code: 'SIN_CAMBIO', message: accion === 'otorgar' ? 'La cuenta ya revisa contenido.' : 'La cuenta no revisa contenido.' }); }
-    await client.query('INSERT INTO decisiones_usuarios (usuario_objetivo_id, administrador_id, accion, motivo) VALUES ($1,$2,$3,$4)',
-      [req.params.id, req.adminUserId, accion === 'otorgar' ? 'otorgar_revisor' : 'retirar_revisor', motivo]);
-    await client.query('COMMIT');
-    res.json({ message: accion === 'otorgar' ? 'Rol de revisión de contenido asignado.' : 'Rol de revisión de contenido retirado.' });
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('Error rol revisor:', e.code || e.message); res.status(500).json({ message: 'No se pudo cambiar el rol.' }); }
-  finally { client.release(); }
-});
+// Incremento K: el rol revisor_contenido ya no se asigna; la administración revisa los materiales.
 
 // Retirar la verificacion de una institucion verificada: deja de publicar y sus representantes pierden el acceso.
 router.patch('/instituciones/:id/revocar', limitRequests({ prefix: 'admin-revocar-inst', max: 20, windowMs: 60000 }), async (req, res) => {

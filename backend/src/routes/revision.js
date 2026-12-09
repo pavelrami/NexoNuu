@@ -1,11 +1,12 @@
-// Revisión de contenido (Incremento H, DEC-08). Solo cuentas con el rol revisor_contenido.
+// Materiales: revisión y alta (DEC-08, cambiado en el incremento K). Desde K lo hace la ADMINISTRACIÓN;
+// el rol revisor_contenido ya no da acceso (sigue en la base porque la migración 013 lo crea en cada despliegue).
 // RN-24: nadie aprueba, devuelve ni retira lo que creó ni lo de una institución con la que tiene vínculo.
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { exigirSesion } from './sesion.js';
 import { transaccion, Rechazo } from './comun.js';
 import { sameOriginWrite, limitRequests } from '../lib/limits.js';
-import { decisionRevision, puedeRevisar } from '../lib/capacitacion.js';
+import { decisionRevision, puedeRevisar, validarContenido } from '../lib/capacitacion.js';
 
 const router = Router();
 const validId = (v) => /^[1-9]\d{0,14}$/.test(String(v ?? ''));
@@ -14,7 +15,7 @@ router.use((_req, res, next) => {
   if (!pool) return res.status(503).json({ code: 'BASE_NO_CONFIGURADA', message: 'Base de datos no disponible.' });
   next();
 });
-router.use(exigirSesion({ rol: 'revisor_contenido' }));
+router.use(exigirSesion({ rol: 'administrador' }));
 
 /** Instituciones con las que la cuenta tiene vínculo (en cualquier estado): no puede revisar su contenido. */
 const institucionesDe = async (db, usuarioId) => (await db.query('SELECT institucion_id::text FROM institucion_usuario WHERE usuario_id=$1', [usuarioId])).rows.map((r) => r.institucion_id);
@@ -23,7 +24,7 @@ const institucionesDe = async (db, usuarioId) => (await db.query('SELECT institu
 router.get('/contenidos', async (req, res) => {
   try {
     const mias = await institucionesDe(pool, req.cuenta.id);
-    const r = await pool.query(`SELECT c.id, c.titulo, c.cuerpo, c.autor, c.youtube_id AS "youtubeId", c.estado, c.visibilidad,
+    const r = await pool.query(`SELECT c.id, c.titulo, c.cuerpo, c.autor, c.youtube_id AS "youtubeId", c.fuente_url AS "documento", c.estado, c.visibilidad,
         c.creado_por::text AS "creadoPor", c.institucion_id::text AS "institucionId", i.nombre AS institucion, c.creado_en AS "creadoEn",
         c.comentario_revision AS "comentarioRevision"
       FROM contenidos c LEFT JOIN instituciones i ON i.id=c.institucion_id
@@ -53,6 +54,23 @@ router.patch('/contenidos/:id', sameOriginWrite, limitRequests({ prefix: 'revisi
     [d.estado, d.visibilidad || null, d.comentario, req.cuenta.id, c.id])).rows[0];
   }, 'revisión');
   if (r) res.json({ message: { aprobado: 'Contenido aprobado.', devuelto: 'Contenido devuelto a la institución con tu comentario.', retirado: 'Contenido retirado.' }[r.estado], contenido: r });
+});
+
+// La administración agrega un material propio: se publica directamente en la biblioteca.
+// revisado_por queda vacío porque nadie más lo revisó (el CHECK contenido_revisor_distinto lo permite).
+router.post('/contenidos', sameOriginWrite, limitRequests({ prefix: 'revision-alta', max: 30, windowMs: 15 * 60_000 }), async (req, res) => {
+  const v = validarContenido(req.body);
+  if (!v.ok) return res.status(v.status).json({ code: v.code, message: v.message });
+  if (!v.value.youtubeId && !v.value.documento) return res.status(400).json({ code: 'DATOS_INVALIDOS', message: 'Agrega un video de YouTube o un documento oficial.' });
+  try {
+    const r = await pool.query(`INSERT INTO contenidos (creado_por, titulo, cuerpo, autor, youtube_id, fuente_url, estado, visibilidad, revisado_en)
+      VALUES ($1,$2,$3,$4,$5,$6,'aprobado','publica',now()) RETURNING id, estado`,
+    [req.cuenta.id, v.value.titulo, v.value.cuerpo, v.value.autor, v.value.youtubeId, v.value.documento]);
+    res.status(201).json({ message: 'Material publicado en la biblioteca.', contenido: r.rows[0] });
+  } catch (error) {
+    console.error('Error alta de material:', error.code || error.message);
+    res.status(500).json({ message: 'No se pudo guardar el material.' });
+  }
 });
 
 export default router;

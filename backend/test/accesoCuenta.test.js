@@ -20,7 +20,7 @@ test('el correo sin confirmar se revisa antes que la institución', () => {
   assert.equal(decidirAcceso({ ...base, estado: 'bloqueado', roles: ['voluntario'] }).code, 'CUENTA_BLOQUEADA');
 });
 test('con un rol válido la cuenta entra', () => {
-  for (const rol of ['voluntario', 'representante', 'administrador', 'revisor_contenido']) {
+  for (const rol of ['voluntario', 'representante', 'administrador']) {
     assert.equal(decidirAcceso({ ...base, roles: [rol] }).ok, true);
   }
   assert.equal(decidirAcceso({ ...base, roles: ['inventado'] }).ok, false);

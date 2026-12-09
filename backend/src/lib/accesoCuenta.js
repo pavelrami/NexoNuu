@@ -2,7 +2,7 @@
 // Se usa en el inicio de sesión con contraseña, en Google y en /api/auth/me, para que las tres
 // puertas apliquen exactamente la misma regla. Fuente: denegar por defecto (OWASP, s. f.).
 
-export const ROLES_CON_ACCESO = new Set(['voluntario', 'representante', 'administrador', 'revisor_contenido']);
+export const ROLES_CON_ACCESO = new Set(['voluntario', 'representante', 'administrador']);
 
 const RESPUESTAS = {
   CUENTA_BLOQUEADA: 'Tu cuenta está bloqueada. Escribe a la administración de Nexo Ñuu.',

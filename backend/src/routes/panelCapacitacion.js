@@ -16,7 +16,7 @@ const lectura = [sinCache, exigirSesion({ rol: 'representante' }), exigirInstitu
 const escritura = [sinCache, exigirSesion({ rol: 'representante' }), sameOriginWrite, limitRequests({ prefix: 'panel-capacitacion', max: 60, windowMs: 15 * 60_000 }), exigirInstitucion];
 const enTransaccion = (res, fn) => transaccion(res, fn, 'capacitación');
 
-const CAMPOS_CONTENIDO = `c.id, c.titulo, c.cuerpo, c.autor, c.youtube_id AS "youtubeId", c.estado, c.visibilidad,
+const CAMPOS_CONTENIDO = `c.id, c.titulo, c.cuerpo, c.autor, c.youtube_id AS "youtubeId", c.fuente_url AS "documento", c.estado, c.visibilidad,
   c.comentario_revision AS "comentarioRevision", c.revisado_en AS "revisadoEn", c.creado_en AS "creadoEn"`;
 
 // ----- Contenido propuesto por la institución -----
@@ -35,15 +35,15 @@ router.get('/contenidos', lectura, async (req, res) => {
   }
 });
 
-// RN-23: todo contenido nace en revisión y como institucional; solo el revisor lo hace público.
+// RN-23: todo contenido nace en revisión y como institucional; solo la administración lo hace público (incremento K).
 router.post('/contenidos', escritura, async (req, res) => {
   const v = validarContenido(req.body);
   if (!v.ok) return falla(res, v);
   try {
-    const r = await pool.query(`INSERT INTO contenidos (creado_por, titulo, cuerpo, autor, youtube_id, estado, visibilidad, institucion_id)
-      VALUES ($1,$2,$3,$4,$5,'en_revision','institucional',$6) RETURNING id, estado`,
-    [req.cuenta.id, v.value.titulo, v.value.cuerpo, v.value.autor, v.value.youtubeId, req.params.id]);
-    res.status(201).json({ message: 'Contenido enviado a revisión. Una persona revisora independiente lo aprobará o te lo devolverá con comentarios.', contenido: r.rows[0] });
+    const r = await pool.query(`INSERT INTO contenidos (creado_por, titulo, cuerpo, autor, youtube_id, fuente_url, estado, visibilidad, institucion_id)
+      VALUES ($1,$2,$3,$4,$5,$6,'en_revision','institucional',$7) RETURNING id, estado`,
+    [req.cuenta.id, v.value.titulo, v.value.cuerpo, v.value.autor, v.value.youtubeId, v.value.documento, req.params.id]);
+    res.status(201).json({ message: 'Material enviado. La administración lo aprobará o te lo devolverá con comentarios.', contenido: r.rows[0] });
   } catch (error) {
     console.error('Error crear contenido:', error.code || error.message);
     res.status(500).json({ message: 'No se pudo guardar el contenido.' });
@@ -60,8 +60,8 @@ router.put('/contenidos/:contenidoId', escritura, async (req, res) => {
     if (!actual) throw new Rechazo({ status: 404, code: 'NO_ENCONTRADO', message: 'Contenido no encontrado.' });
     const e = edicionContenido(actual.estado);
     if (!e.ok) throw new Rechazo(e);
-    return (await client.query(`UPDATE contenidos SET titulo=$1, cuerpo=$2, autor=$3, youtube_id=$4, estado='en_revision'
-      WHERE id=$5 RETURNING id, estado`, [v.value.titulo, v.value.cuerpo, v.value.autor, v.value.youtubeId, req.params.contenidoId])).rows[0];
+    return (await client.query(`UPDATE contenidos SET titulo=$1, cuerpo=$2, autor=$3, youtube_id=$4, fuente_url=$5, estado='en_revision'
+      WHERE id=$6 RETURNING id, estado`, [v.value.titulo, v.value.cuerpo, v.value.autor, v.value.youtubeId, v.value.documento, req.params.contenidoId])).rows[0];
   });
   if (r) res.json({ message: 'Contenido corregido y enviado otra vez a revisión.', contenido: r });
 });

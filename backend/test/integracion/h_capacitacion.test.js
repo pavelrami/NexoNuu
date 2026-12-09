@@ -42,7 +42,7 @@ before(async () => {
   instA = await crearInstitucion(pool, { representante: repA.id });
   repB = await sesion(['representante'], { tipo: 'institucion' }); navB = repB.nav;
   instB = await crearInstitucion(pool, { representante: repB.id });
-  revisor = await sesion(['revisor_contenido']); navRev = revisor.nav;
+  revisor = await sesion(['administrador']); navRev = revisor.nav;
   comunidad = String((await pool.query("SELECT c.id FROM comunidades c JOIN municipios m ON m.id=c.municipio_id WHERE m.nombre='Coicoyán de las Flores' LIMIT 1")).rows[0].id);
 });
 after(async () => { if (api) await api.cerrar(); });
@@ -58,16 +58,16 @@ test('RN-23: se rechaza un enlace de otro dominio; se guarda solo el identificad
   assert.equal((await navegador(base).pedir('GET', `/api/contenidos/${id}`)).status, 404, 'sin aprobar no es público');
 });
 
-test('RN-24: el revisor no aprueba lo propio ni lo de su institución; uno independiente sí, con la lista completa', { skip: omitir }, async () => {
-  // Una representante de A que además es revisora: no puede revisar contenido de A.
-  await pool.query("INSERT INTO usuario_rol (usuario_id, rol_id) SELECT $1, id FROM roles WHERE codigo='revisor_contenido'", [repA.id]);
+test('RN-24 (K): la administración no aprueba lo propio ni lo de su institución; uno independiente sí, con la lista completa', { skip: omitir }, async () => {
+  // Una representante de A que además administra: no puede revisar contenido de A.
+  await pool.query("INSERT INTO usuario_rol (usuario_id, rol_id) SELECT $1, id FROM roles WHERE codigo='administrador'", [repA.id]);
   const id = await proponer(navA, instA, { enlace: `https://youtu.be/${ID}` });
   const propio = await revisar(id, { accion: 'aprobar', lista: LISTA }, navA);
   assert.equal(propio.status, 403); assert.equal(propio.datos.code, 'CONFLICTO_DE_INTERES');
   const lista = (await navA.pedir('GET', '/api/revision/contenidos')).datos.contenidos.find((c) => String(c.id) === id);
   assert.equal(lista.puedeRevisar, false, 'la lista avisa que no puede revisarlo');
   // Vínculo pendiente o antiguo también cuenta.
-  const vinculado = await sesion(['revisor_contenido']);
+  const vinculado = await sesion(['administrador']);
   await pool.query("INSERT INTO institucion_usuario (institucion_id, usuario_id, estado) VALUES ($1,$2,'revocado')", [instA, vinculado.id]);
   assert.equal((await revisar(id, { accion: 'aprobar', lista: LISTA }, vinculado.nav)).status, 403);
 
@@ -79,7 +79,7 @@ test('RN-24: el revisor no aprueba lo propio ni lo de su institución; uno indep
   assert.ok(!JSON.stringify(publico.datos).includes('@'), 'sin correos en la biblioteca');
   // La base también impide que quien creó el contenido lo revise.
   await assert.rejects(pool.query('UPDATE contenidos SET revisado_por=creado_por WHERE id=$1', [id]), (e) => e.code === '23514');
-  await pool.query("DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='revisor_contenido')", [repA.id]);
+  await pool.query("DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='administrador')", [repA.id]);
 });
 
 test('revisión: devolver exige comentario; corregir lo reenvía; retirar lo saca de la biblioteca; permisos', { skip: omitir }, async () => {
@@ -97,7 +97,7 @@ test('revisión: devolver exige comentario; corregir lo reenvía; retirar lo sac
   assert.equal((await navegador(base).pedir('GET', '/api/revision/contenidos')).status, 401);
   const v = await sesion(['voluntario']);
   assert.equal((await v.nav.pedir('GET', '/api/revision/contenidos')).status, 403);
-  assert.equal((await navA.pedir('GET', '/api/revision/contenidos')).status, 403, 'representante sin rol revisor');
+  assert.equal((await navA.pedir('GET', '/api/revision/contenidos')).status, 403, 'representante sin rol de administración');
 });
 
 test('capacitación: no usa contenido institucional de otra; el voluntariado ve solo pasos aprobados; retirar conserva el progreso', { skip: omitir }, async () => {

@@ -16,6 +16,7 @@ import panelCapacitacionRoutes from './routes/panelCapacitacion.js';
 import contenidosRoutes from './routes/contenidos.js';
 import capacitacionesRoutes from './routes/capacitaciones.js';
 import revisionRoutes from './routes/revision.js';
+import ubicacionesRoutes from './routes/ubicaciones.js';
 import estadisticasRoutes from './routes/estadisticas.js';
 import googleRoutes from './routes/google.js';
 
@@ -57,6 +58,8 @@ app.use('/api/postulaciones-asesor', postulacionesAsesorRoutes);
 app.use('/api/contenidos', contenidosRoutes);
 app.use('/api/capacitaciones', capacitacionesRoutes);
 app.use('/api/revision', revisionRoutes);
+// Incremento K: ubicación real, solo para personas aceptadas y la institución.
+app.use('/api/ubicaciones', ubicacionesRoutes);
 // Incremento 7: indicadores publicos agregados (sin datos personales).
 app.use('/api/estadisticas', estadisticasRoutes);
 

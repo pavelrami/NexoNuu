@@ -341,11 +341,8 @@ export default function PanelInstitucional() {
 
   function VistaNueva() {
     return <>
-      <PanelCabeza kicker="Coordinar · Nueva jornada" titulo="Crear una jornada">
-        {AVISO_DURACION} Se guarda como borrador. Revísala y publícala cuando esté lista: entonces aparecerá en Jornadas y recibirá postulaciones.
-      </PanelCabeza>
       {mensajes}
-      <div className="p-grid">
+      <div className="p-form-ancho">
         <Tarjeta titulo="Datos de la jornada" icono="calendar">
           <form onSubmit={save} className="p-form">
             <label htmlFor="j-titulo">Título *</label>
@@ -363,15 +360,8 @@ export default function PanelInstitucional() {
             <input id="j-cupo" type="number" min={1} max={500} required value={form.cupo} onChange={(e) => update('cupo', e.target.value)} />
             <EditorLenguas idBase="j" catalogo={catalogo} valor={form.lenguas} onCambio={(v) => update('lenguas', v)} />
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar borrador'}</button>
+            <p className="p-ayuda">Se guarda como borrador. La publicas desde Jornadas cuando esté lista.</p>
           </form>
-        </Tarjeta>
-        <Tarjeta titulo="Cómo sigue tu jornada" icono="list">
-          <ol className="p-pasos">
-            <li><strong>Borrador</strong>Solo tu institución la ve y puedes editarla.</li>
-            <li><strong>Publicada</strong>Aparece en Jornadas y recibe postulaciones.</li>
-            <li><strong>Decides quién participa</strong>Aceptas o rechazas cada postulación; avisamos por correo.</li>
-            <li><strong>Cierre y seguimiento</strong>Cierras inscripciones, registras notas de coordinación y la finalizas.</li>
-          </ol>
         </Tarjeta>
       </div>
     </>;

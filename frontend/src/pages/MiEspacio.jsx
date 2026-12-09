@@ -49,7 +49,7 @@ export default function MiEspacio() {
     <h1 className="sr-only">Inicio</h1>
     {postulaciones.error && <p className="p-msg p-msg--error" role="alert"><Icon name="info" size={17} />{postulaciones.error}</p>}
 
-    <ol className="p-pasos" aria-label="Tus pasos">
+    <ol className="v-pasos" aria-label="Tus pasos">
       {pasos.map((p, i) => <li key={p.t} className={p.hecho ? 'is-hecho' : ''}>
         <span className="p-paso-n" aria-hidden="true">{p.hecho ? <Icon name="check" size={18} /> : i + 1}</span>
         <strong>{p.t}</strong>

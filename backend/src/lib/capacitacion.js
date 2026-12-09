@@ -1,6 +1,7 @@
 // Reglas de la capacitación, la revisión de contenido y la evaluación de asesores (DEC-08, DEC-09).
 // Funciones puras: sin base de datos. Las rutas consultan la base y llaman a estas funciones.
 import { youtubeId } from './youtube.js';
+import { documentoOficial } from './documento.js';
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const idValido = (v) => /^[1-9]\d{0,14}$/.test(String(v ?? ''));
@@ -10,7 +11,7 @@ const err = (status, code, message) => ({ ok: false, status, code, message });
 
 /**
  * Propuesta de contenido de una institución. `cuerpo` es un resumen en texto, siempre visible
- * aunque el video no cargue. `autor` es obligatorio. El enlace es opcional; si llega, solo YouTube (RN-23).
+ * aunque el video no cargue. `autor` es obligatorio. El video (solo YouTube) y el documento (solo gob.mx) son opcionales (RN-23).
  */
 export function validarContenido(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return err(400, 'DATOS_INVALIDOS', 'Formulario inválido.');
@@ -24,7 +25,15 @@ export function validarContenido(body) {
     if (!r.ok) return r;
     youtube = r.id;
   }
-  return { ok: true, value: { titulo, cuerpo, autor, youtubeId: youtube } };
+  // Incremento K: también un documento oficial (PDF u otra página de gob.mx).
+  let documento = null;
+  const doc = texto(body.documento);
+  if (doc) {
+    const d = documentoOficial(doc);
+    if (!d.ok) return d;
+    documento = d.url;
+  }
+  return { ok: true, value: { titulo, cuerpo, autor, youtubeId: youtube, documento } };
 }
 
 /**
@@ -52,7 +61,7 @@ export function decisionRevision({ estado, accion, comentario, lista, conVideo, 
   return err(400, 'DATOS_INVALIDOS', 'Acción no permitida.');
 }
 
-/** RN-24: nadie revisa lo que creó ni lo de una institución con la que tiene vínculo. */
+/** RN-24: nadie revisa lo que creó ni lo de una institución con la que tiene vínculo. Desde el incremento K revisa la administración. */
 export function puedeRevisar({ revisorId, creadoPor, institucionId, institucionesDelRevisor = [] }) {
   if (String(revisorId) === String(creadoPor)) return false;
   if (institucionId != null && institucionesDelRevisor.map(String).includes(String(institucionId))) return false;
