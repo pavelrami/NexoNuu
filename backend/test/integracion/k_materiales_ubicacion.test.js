@@ -98,3 +98,19 @@ test('«Lo terminé»: solo voluntariado, solo materiales públicos, sin duplica
   mios = (await aceptada.nav.pedir('GET', '/api/contenidos/mios/terminados')).datos.terminados;
   assert.equal(mios.some((m) => String(m.id) === id), false);
 });
+
+test('Ubicación al crear: la jornada guarda el lugar del formulario; un punto fuera de Oaxaca no crea nada', { skip: omitir }, async () => {
+  const d = new Date(Date.now() + 20 * 86_400_000);
+  const inicio = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 14)).toISOString();
+  const fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 20)).toISOString();
+  const datos = { titulo: 'Jornada con lugar exacto', descripcion: 'Jornada ficticia para comprobar el lugar exacto al crearla.', comunidadId: comunidad, cupo: 5, inicio, fin };
+  const ruta = `/api/panel-institucional/instituciones/${inst}/jornadas`;
+  const antes = Number((await pool.query('SELECT COUNT(*) FROM jornadas')).rows[0].count);
+  const malo = await rep.nav.pedir('POST', ruta, { ...datos, ubicacionLat: 19.43, ubicacionLng: -99.13 });
+  assert.equal(malo.status, 400);
+  assert.equal(Number((await pool.query('SELECT COUNT(*) FROM jornadas')).rows[0].count), antes, 'no se creó la jornada');
+  const ok = await rep.nav.pedir('POST', ruta, { ...datos, ...LUGAR });
+  assert.equal(ok.status, 201, JSON.stringify(ok.datos));
+  const fila = (await pool.query('SELECT ubicacion_lat, ubicacion_ref FROM jornadas WHERE id=$1', [ok.datos.jornada.id])).rows[0];
+  assert.equal(Number(fila.ubicacion_lat), 17.0608); assert.equal(fila.ubicacion_ref, 'Salón ejidal');
+});

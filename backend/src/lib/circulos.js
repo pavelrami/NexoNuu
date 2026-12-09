@@ -7,6 +7,10 @@
 //
 // La base de datos repite estas reglas con CHECK (migración 012): si la ruta fallara, la base las detiene.
 
+// Fuente de personasPorAsesor y etapaMeses: Reglas de Operación del Programa Educación para Adultos (INEA) 2025,
+// DOF 14/02/2025, anexo de apoyos económicos (p. 121-122): en alfabetización en español el apoyo por persona
+// educanda se paga "del educando 1 al 14" si se alfabetiza en no más de 4 meses; en bilingüe, "del educando 1 al 5"
+// en no más de 6 meses. Las RO NO fijan cuántas personas asesoras tiene un círculo: eso lo decide la institución.
 export const LIMITES = {
   espanol: { totalMeses: 10, etapaMeses: 4, formacionHoras: 24, personasPorAsesor: 14 },
   bilingue: { totalMeses: 24, etapaMeses: 6, formacionHoras: 48, personasPorAsesor: 5 },

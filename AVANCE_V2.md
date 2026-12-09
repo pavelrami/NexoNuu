@@ -99,3 +99,10 @@ Rama `feat/v2-k-materiales-ubicacion` (sale de `feat/v2-j-flujo-sencillo`). Sin 
 - `deploy/instalar-vps.sh`: la política de seguridad agrega `frame-src https://gob.mx https://*.gob.mx` para el lector de PDF. **No se desplegó.**
 - **Datos de prueba en `nexo_nuu`:** quedaron dos materiales «prueba K», un lugar en el círculo 1 y otro en la jornada 4. La cuenta `revisor@nexonuu.test` ya no inicia sesión.
 - **No verificado:** cómo se ve el PDF en un teléfono (muchos navegadores móviles no muestran PDF dentro de la página; ahí queda el botón «Abrir documento original»).
+
+### Ajustes del incremento K (2026-12-09)
+
+- **Lugar al crear:** «Nueva jornada» y el paso «Fechas y horario» de «Nuevo círculo» tienen un mapa opcional para tocar el lugar y escribir una referencia. El servidor lo valida (dentro de Oaxaca) en las mismas rutas de crear y editar. La ficha explica qué falta: «se muestra cuando la institución te acepta» o «la institución todavía no marca el lugar».
+- **Postulaciones de círculos:** «Postulaciones» tiene dos pestañas, Jornadas y Círculos de estudio. En la segunda aparecen las etapas con solicitudes nuevas, con Aceptar o Rechazar y la confirmación de formación. La insignia del menú y la campana cuentan también esas solicitudes.
+- **Personas asesoras por etapa:** antes el formulario proponía 2 sin fuente. Ahora propone 1 y sugiere una persona asesora por cada 14 personas que aprenden (español) o por cada 5 (bilingüe). Fuente: Reglas de Operación del Programa Educación para Adultos (INEA) 2025, DOF 14/02/2025, anexo de apoyos económicos, p. 121-122 (apoyo «del educando 1 al 14» si se alfabetiza en no más de 4 meses; bilingüe «del educando 1 al 5» en no más de 6 meses). Las RO definen el círculo como un grupo de personas educandas y **no fijan cuántas personas asesoras tiene**: lo decide la institución.
+- Pruebas con `nexo_nuu_test`: **171 pasan, 0 fallan**. Revisado en el navegador: aceptar una solicitud de círculo desde Postulaciones y el mapa de «Nueva jornada».

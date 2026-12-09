@@ -5,7 +5,7 @@
 // - Incremento H: evaluar a la persona asesora al concluir (RN-25) y ver el resumen que ella decide compartir (RN-26).
 // Los límites se muestran ANTES de enviar; el servidor y la base los vuelven a comprobar.
 import { useCallback, useEffect, useState } from 'react';
-import { EditarUbicacion } from '../mapa/Ubicacion.jsx';
+import { EditarUbicacion, CampoUbicacion, ubicacionParaApi } from '../mapa/Ubicacion.jsx';
 import { Link } from 'react-router-dom';
 import { getPanelCirculos, createPanelCirculo, editPanelCirculo, estadoPanelCirculo, cerrarPanelEtapa,
   getPanelEtapaPostulaciones, decidirAsesor, confirmarFormacionAsesor, bajaAsesorPanel, evaluarAsesor, getResumenEvaluaciones } from '../../api.js';
@@ -21,7 +21,7 @@ const PASOS = ['Origen', 'Tipo y lengua', 'Fechas y horario', 'Etapas y vacantes
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 const VACIO = { titulo: '', descripcion: '', jornadaId: '', motivoSinJornada: '', municipioId: '', comunidadId: '', tipo: 'espanol',
   lenguaId: '', varianteId: '', inicio: '', fin: '', motivoProrroga: '', horario: '', horasSemana: 4, apoyoOfrecido: false, apoyoDetalle: '', etapas: [] };
-const etapaVacia = (inicio = '') => ({ modulo: '', inicio, fin: '', vacantes: 2 });
+const etapaVacia = (inicio = '') => ({ modulo: '', inicio, fin: '', vacantes: 1 });
 const esEspanol = (nombre = '') => nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() === 'espanol';
 const masUnDia = (f) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 
@@ -151,7 +151,7 @@ export default function CirculosPanel({ institucionId, catalogo, onError, onSucc
   </>;
 }
 
-function SolicitudesEtapa({ etapa, circulo, institucionId, busy, accion }) {
+function SolicitudesEtapa({ etapa, circulo, institucionId, busy, accion, sinCierre = false }) {
   const [d, setD] = useState({ cargando: true, etapa: null, lista: [] });
   const [requisitos, setRequisitos] = useState({});
   const [horas, setHoras] = useState({});
@@ -203,7 +203,7 @@ function SolicitudesEtapa({ etapa, circulo, institucionId, busy, accion }) {
           onConfirm={(m) => hacer(() => bajaAsesorPanel(institucionId, p.id, m))} />}
       </li>)}</ul>}
 
-    {!etapa.cerradaEn && circulo.estado === 'en_curso' && <form className="circulo-cierre" onSubmit={(e) => {
+    {!sinCierre && !etapa.cerradaEn && circulo.estado === 'en_curso' && <form className="circulo-cierre" onSubmit={(e) => {
       e.preventDefault();
       if (!window.confirm('¿Cerrar la etapa? Las personas asesoras activas pasarán a «concluida».')) return;
       hacer(() => cerrarPanelEtapa(institucionId, etapa.id, { personasActivas: Number(cierre.personasActivas), personasConcluyeron: Number(cierre.personasConcluyeron) }));
@@ -285,8 +285,8 @@ function FormularioCirculo({ inicial, catalogo, jornadas, busy, onCancelar, onGu
   function siguiente() { setIntento(true); if (!avisos.length) { setIntento(false); setPaso(paso + 1); } }
   function guardar() {
     if (avisos.length) { setIntento(true); return; }
-    const { municipioId: _m, ...resto } = f;
-    onGuardar({ ...resto, jornadaId: f.jornadaId || null, motivoSinJornada: f.jornadaId ? null : f.motivoSinJornada,
+    const { municipioId: _m, ubicacion, ...resto } = f;
+    onGuardar({ ...resto, ...ubicacionParaApi(ubicacion), jornadaId: f.jornadaId || null, motivoSinJornada: f.jornadaId ? null : f.motivoSinJornada,
       lenguaId: f.tipo === 'bilingue' ? f.lenguaId : null, varianteId: f.tipo === 'bilingue' ? f.varianteId : null,
       motivoProrroga: f.tipo === 'bilingue' ? f.motivoProrroga : null, horasSemana: Number(f.horasSemana),
       etapas: f.etapas.map((e) => ({ ...e, vacantes: Number(e.vacantes) })) });
@@ -362,6 +362,7 @@ function FormularioCirculo({ inicial, catalogo, jornadas, busy, onCancelar, onGu
           <span>La institución ofrece apoyo a las personas asesoras (transporte, alimentos, gratificación…).</span></label>
         {f.apoyoOfrecido && <><label htmlFor="c-apoyo">Detalle del apoyo</label>
           <input id="c-apoyo" maxLength={300} value={f.apoyoDetalle} onChange={(e) => set('apoyoDetalle', e.target.value)} /></>}
+        {!inicial.id && <CampoUbicacion idBase="c-lugar" valor={f.ubicacion} onCambio={(v) => set('ubicacion', v)} />}
       </>}
 
       {paso === 3 && <>
@@ -376,8 +377,9 @@ function FormularioCirculo({ inicial, catalogo, jornadas, busy, onCancelar, onGu
             <div><label htmlFor={`e-fin-${i}`}>Término *</label><input id={`e-fin-${i}`} type="date" value={e.fin} onChange={(ev) => cambiarEtapa(i, 'fin', ev.target.value)} /></div>
           </div>
           {e.inicio && <p className="p-ayuda">Termina a más tardar el {dia(sumarMeses(e.inicio, L.etapaMeses))}.</p>}
-          <label htmlFor={`e-vacantes-${i}`}>Vacantes para personas asesoras * (1 a 50)</label>
-          <input id={`e-vacantes-${i}`} type="number" min={1} max={50} value={e.vacantes} onChange={(ev) => cambiarEtapa(i, 'vacantes', ev.target.value)} />
+          <label htmlFor={`e-vacantes-${i}`}>Personas asesoras que necesitas * (1 a 50)</label>
+          <input id={`e-vacantes-${i}`} type="number" min={1} max={50} value={e.vacantes} onChange={(ev) => cambiarEtapa(i, 'vacantes', ev.target.value)} aria-describedby={`e-vacantes-ayuda-${i}`} />
+          <small id={`e-vacantes-ayuda-${i}`} className="p-ayuda">Cálculo sugerido: una persona asesora por cada {L.personasPorAsesor} personas que aprenderán. Es una referencia del INEA, no un límite.</small>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => set('etapas', f.etapas.filter((_, n) => n !== i))}>Quitar<span className="sr-only"> la etapa {i + 1}</span></button>
         </fieldset>)}
         <button type="button" className="btn btn-outline btn-sm" disabled={f.etapas.length >= 12}
@@ -403,4 +405,30 @@ function FormularioCirculo({ inicial, catalogo, jornadas, busy, onCancelar, onGu
       </div>
     </div>
   </Tarjeta>;
+}
+
+/**
+ * Solicitudes de círculos dentro de «Postulaciones» (incremento K). Muestra solo las etapas con
+ * solicitudes nuevas y reutiliza el mismo bloque de «Ver solicitudes» (aceptar, rechazar, formación).
+ */
+export function SolicitudesCirculos({ institucionId, onError, onSuccess }) {
+  const [d, setD] = useState({ cargando: true, circulos: [] });
+  const [busy, setBusy] = useState(false);
+  const cargar = useCallback(() => getPanelCirculos(institucionId)
+    .then((r) => setD({ cargando: false, circulos: r.circulos || [] }))
+    .catch((e) => { onError(e.message); setD({ cargando: false, circulos: [] }); }), [institucionId, onError]);
+  useEffect(() => { if (institucionId) cargar(); }, [institucionId, cargar]);
+  async function accion(fn, exito) {
+    setBusy(true); onError(''); onSuccess('');
+    try { const r = await fn(); onSuccess(exito || r.message); return true; }
+    catch (e) { onError(e.message); return false; }
+    finally { setBusy(false); }
+  }
+  if (d.cargando) return <p className="p-cargando" role="status">Consultando círculos…</p>;
+  const conSolicitudes = d.circulos.flatMap((c) => c.etapas.filter((e) => Number(e.pendientes) > 0).map((e) => ({ c, e })));
+  if (!conSolicitudes.length) return <Vacio icono="inbox" titulo="No hay solicitudes nuevas en tus círculos">
+    Cuando alguien se postule como persona asesora, aparecerá aquí.</Vacio>;
+  return conSolicitudes.map(({ c, e }) => <Tarjeta key={e.id} titulo={c.titulo} icono="book" sub={`Etapa ${e.orden}: ${e.modulo}`}>
+    <SolicitudesEtapa etapa={e} circulo={c} institucionId={institucionId} busy={busy} accion={accion} sinCierre />
+  </Tarjeta>);
 }

@@ -10,6 +10,7 @@ import { seguimientoHabilitado, validateSeguimiento, confirmadosValidos } from '
 import { sendApplicationDecisionEmail } from '../services/email.js';
 import { prioridad, revisarMunicipio } from '../lib/municipioPrioritario.js';
 import { revisarDuracion, validarPersonasInteresadas } from '../lib/reglasJornada.js';
+import { validarUbicacion, traeUbicacion } from '../lib/ubicacion.js';
 
 // Panel de representantes institucionales (Incremento 8: operacion real).
 // Toda accion exige: sesion activa, correo verificado, rol representante, vinculo 'activo'
@@ -151,6 +152,8 @@ router.post('/instituciones/:id/jornadas', limitRequests({ prefix: 'nueva-jornad
   if (!checked.ok) return falla(res, checked);
   const { titulo, descripcion, comunidadId, cupo, inicio, fin, esDemo, lenguas } = checked.value;
   if (esDemo && !demoHabilitado()) return res.status(400).json({ message: 'El modo de demostración no está activo en este servidor.' });
+  const lugar = validarUbicacion(req.body); // Incremento K: lugar exacto opcional
+  if (!lugar.ok) return falla(res, lugar);
   const client = await pool.connect().catch(() => null);
   if (!client) return res.status(503).json({ message: 'Base de datos no disponible.' });
   try {
@@ -170,6 +173,8 @@ router.post('/instituciones/:id/jornadas', limitRequests({ prefix: 'nueva-jornad
     if (errorLengua) { await client.query('ROLLBACK'); return res.status(400).json({ code: 'DATOS_INVALIDOS', message: errorLengua }); }
     await client.query(`INSERT INTO jornadas_historial (jornada_id,actor_id,accion,estado_anterior,estado_nuevo,motivo)
       VALUES($1,$2,'creacion','borrador','borrador','Creación del borrador por su representante')`, [created.rows[0].id, req.representanteId]);
+    await client.query('UPDATE jornadas SET ubicacion_lat=$1, ubicacion_lng=$2, ubicacion_ref=$3 WHERE id=$4',
+      [lugar.value.lat, lugar.value.lng, lugar.value.ref, created.rows[0].id]);
     await client.query('COMMIT');
     res.status(201).json({ message: 'Borrador guardado. Revísalo y publícalo cuando esté listo.', jornada: created.rows[0] });
   } catch (error) {
@@ -342,6 +347,12 @@ async function editar(req, res) {
     if (errorLengua) { await client.query('ROLLBACK'); return res.status(400).json({ code: 'DATOS_INVALIDOS', message: errorLengua }); }
     await client.query(`INSERT INTO jornadas_historial (jornada_id,actor_id,accion,estado_anterior,estado_nuevo,motivo)
       VALUES($1,$2,'edicion','borrador','borrador','Edición del borrador por su representante')`, [req.params.jornadaId, req.representanteId]);
+    if (traeUbicacion(req.body)) {
+      const lugar = validarUbicacion(req.body);
+      if (!lugar.ok) { await client.query('ROLLBACK'); return falla(res, lugar); }
+      await client.query('UPDATE jornadas SET ubicacion_lat=$1, ubicacion_lng=$2, ubicacion_ref=$3 WHERE id=$4',
+        [lugar.value.lat, lugar.value.lng, lugar.value.ref, req.params.jornadaId]);
+    }
     await client.query('COMMIT');
     res.json({ message: 'Borrador actualizado.', jornada: result.rows[0] });
   } catch (error) {

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getPanelCirculos } from '../api.js';
+import { CampoUbicacion, ubicacionParaApi } from '../components/mapa/Ubicacion.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getRepresentativeInstitutions, getRepresentativeMunicipios, getRepresentativeLenguas, getRepresentativeJornadas, createRepresentativeJornada, publishRepresentativeDemo, getRepresentativeApplications, decideRepresentativeApplication } from '../api.js';
 import { SelectorMunicipio, EditorLenguas, AVISO_DURACION, lenguasParaApi } from '../components/panel/CamposJornada.jsx';
 import '../panel-institucional.css';
 import JornadaGestion from '../components/JornadaGestion.jsx';
 import SeguimientoJornada from '../components/SeguimientoJornada.jsx';
-import CirculosPanel from '../components/panel/CirculosPanel.jsx';
+import CirculosPanel, { SolicitudesCirculos } from '../components/panel/CirculosPanel.jsx';
 import CapacitacionesPanel from '../components/panel/CapacitacionesPanel.jsx';
 import { Icon } from '../components/Icons.jsx';
 import PanelLayout, { entradaPanel } from '../components/panel/PanelLayout.jsx';
@@ -27,6 +29,7 @@ export default function PanelInstitucional() {
   const [params, setParams] = useSearchParams();
   const vista = VISTAS[params.get('vista')] ? params.get('vista') : 'general';
   const jFoco = params.get('j') || '';
+  const verCirculos = params.get('tipo') === 'circulos';
   const buscarQ = params.get('buscar') || '';
   const ir = (v, extra = {}) => {
     const p = new URLSearchParams();
@@ -147,8 +150,8 @@ export default function PanelInstitucional() {
     e.preventDefault(); if (busy || !selected) return;
     setBusy(true); setSuccess(''); setError('');
     try {
-      const { municipioId: _m, ...datos } = form;
-      const r = await createRepresentativeJornada(selected, { ...datos, cupo: Number(form.cupo), inicio: timeToIso(form.inicio), fin: timeToIso(form.fin), esDemo: modoDemo && form.esDemo, lenguas: lenguasParaApi(form.lenguas) });
+      const { municipioId: _m, ubicacion, ...datos } = form;
+      const r = await createRepresentativeJornada(selected, { ...datos, ...ubicacionParaApi(ubicacion), cupo: Number(form.cupo), inicio: timeToIso(form.inicio), fin: timeToIso(form.fin), esDemo: modoDemo && form.esDemo, lenguas: lenguasParaApi(form.lenguas) });
       setForm(empty); await refresh(selected);
       conservarMsg.current = true; ir('jornadas'); setSuccess(r.message);
     } catch (err) { setError(err.message); }
@@ -168,7 +171,14 @@ export default function PanelInstitucional() {
   const vivas = jornadas.filter((j) => j.estado !== 'cancelada');
   const publicadas = jornadas.filter((j) => j.estado === 'publicada');
   const suma = (lista, k) => lista.reduce((n, j) => n + Number(j[k] || 0), 0);
-  const pendientesTotal = suma(jornadas, 'pendientes');
+  // Incremento K: también cuentan las solicitudes nuevas de los círculos (insignia y campana).
+  const [circulosPend, setCirculosPend] = useState([]);
+  useEffect(() => {
+    if (!selected) return;
+    getPanelCirculos(selected).then((r) => setCirculosPend((r.circulos || []).flatMap((c) => c.etapas
+      .filter((e) => Number(e.pendientes) > 0).map((e) => ({ id: e.id, circulo: c.titulo, n: Number(e.pendientes) }))))).catch(() => setCirculosPend([]));
+  }, [selected, vista, success]);
+  const pendientesTotal = suma(jornadas, 'pendientes') + circulosPend.reduce((t, e) => t + e.n, 0);
   const ahora = Date.now();
   const enCurso = jornadas.filter((j) => ['publicada', 'cerrada'].includes(j.estado));
   const fechas = enCurso.flatMap((j) => [{ j, tipo: 'Inicia', f: j.inicio }, { j, tipo: 'Termina', f: j.fin }])
@@ -293,11 +303,14 @@ export default function PanelInstitucional() {
 
   function VistaPostulaciones() {
     return <>
-      <PanelCabeza kicker="Coordinar · Postulaciones" titulo="Postulaciones">
-        Revisa el perfil que compartió cada persona y decide quién participa. El correo de contacto aparece cuando aceptas la postulación y a la persona le avisamos por correo.
-      </PanelCabeza>
       {mensajes}
-      {loadingJ && !jornadas.length ? <p className="p-cargando" role="status">Consultando jornadas…</p>
+      {/* Incremento K: jornadas y círculos en el mismo lugar, con dos pestañas. */}
+      <div className="p-tabs" role="tablist" aria-label="Tipo de postulación">
+        <button type="button" role="tab" aria-selected={!verCirculos} className={`p-tab${!verCirculos ? ' is-on' : ''}`} onClick={() => ir('postulaciones')}>Jornadas</button>
+        <button type="button" role="tab" aria-selected={verCirculos} className={`p-tab${verCirculos ? ' is-on' : ''}`} onClick={() => ir('postulaciones', { tipo: 'circulos' })}>Círculos de estudio</button>
+      </div>
+      {verCirculos ? <SolicitudesCirculos institucionId={selected} onError={setError} onSuccess={setSuccess} />
+      : loadingJ && !jornadas.length ? <p className="p-cargando" role="status">Consultando jornadas…</p>
         : candidatas.length === 0 ? <Vacio icono="inbox" titulo="Aún no hay jornadas con postulaciones">Cuando publiques una jornada, las personas podrán postularse y aparecerán aquí.</Vacio>
         : <div className="p-split">
           <div className="p-selector" role="group" aria-label="Elige una jornada">
@@ -359,6 +372,7 @@ export default function PanelInstitucional() {
             <label htmlFor="j-cupo">Cupo de personas voluntarias *</label>
             <input id="j-cupo" type="number" min={1} max={500} required value={form.cupo} onChange={(e) => update('cupo', e.target.value)} />
             <EditorLenguas idBase="j" catalogo={catalogo} valor={form.lenguas} onCambio={(v) => update('lenguas', v)} />
+            <CampoUbicacion idBase="j-lugar" valor={form.ubicacion} onCambio={(v) => update('ubicacion', v)} />
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar borrador'}</button>
             <p className="p-ayuda">Se guarda como borrador. La publicas desde Jornadas cuando esté lista.</p>
           </form>
@@ -411,7 +425,8 @@ export default function PanelInstitucional() {
   return <PanelLayout rol="institucion" nav={current ? nav : nav.filter((i) => !i.to.startsWith(BASE))} identidad={identidad}
     titulo={VISTAS[vista] === 'Panel general' ? 'Inicio' : VISTAS[vista]}
     buscar={current ? { placeholder: 'Jornada o comunidad', onSubmit: (texto) => ir('jornadas', { buscar: texto }) } : undefined}
-    avisos={current ? recientes.lista.map((p) => ({ id: `ip${p.jornadaId}-${p.id}`, texto: `${p.voluntario} se postuló`, sub: p.jornada, to: `${BASE}?vista=postulaciones&j=${p.jornadaId}` })) : undefined}>
+    avisos={current ? [...recientes.lista.map((p) => ({ id: `ip${p.jornadaId}-${p.id}`, texto: `${p.voluntario} se postuló`, sub: p.jornada, to: `${BASE}?vista=postulaciones&j=${p.jornadaId}` })),
+      ...circulosPend.map((e) => ({ id: `ic${e.id}-${e.n}`, texto: `${plural(e.n, 'solicitud nueva', 'solicitudes nuevas')} de asesoría`, sub: e.circulo, to: `${BASE}?vista=postulaciones&tipo=circulos` }))] : undefined}>
     <div ref={ref}>
       {loading ? <p className="p-cargando" role="status">Consultando permisos…</p>
         : instituciones.length === 0 ? <>

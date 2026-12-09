@@ -7,6 +7,15 @@ import { exigirSesion } from './sesion.js';
 import { exigirInstitucion, municipioDeComunidad, hoyEnOaxaca, transaccion, Rechazo, falla } from './comun.js';
 import { sameOriginWrite, limitRequests } from '../lib/limits.js';
 import { revisarMunicipio } from '../lib/municipioPrioritario.js';
+import { validarUbicacion, traeUbicacion } from '../lib/ubicacion.js';
+
+/** Incremento K: guarda el lugar exacto si el formulario lo trae. */
+async function guardarLugar(client, circuloId, body) {
+  if (!traeUbicacion(body)) return;
+  const lugar = validarUbicacion(body);
+  if (!lugar.ok) throw new Rechazo(lugar);
+  await client.query('UPDATE circulos SET ubicacion_lat=$1, ubicacion_lng=$2, ubicacion_ref=$3 WHERE id=$4', [lugar.value.lat, lugar.value.lng, lugar.value.ref, circuloId]);
+}
 import { validarCirculo, transicionCirculo, etapaAdmite, cumpleLengua, validarDecisionAsesor, validarFormacion,
   validarCierreEtapa, OCUPAN_VACANTE, LIMITES } from '../lib/circulos.js';
 import { sendAsesorDecisionEmail, sendAsesorBajaEmail, sendCirculoCanceladoEmail } from '../services/email.js';
@@ -90,6 +99,7 @@ router.post('/circulos', escritura, async (req, res) => {
         tipo, lengua_id, variante_id, inicio, fin, motivo_prorroga, horario, horas_semana, apoyo_ofrecido, apoyo_detalle)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id, titulo, estado`, [req.params.id, req.cuenta.id, ...columnas(v)])).rows[0];
     await guardarEtapas(client, c.id, v.tipo, v.etapas);
+    await guardarLugar(client, c.id, req.body);
     return c;
   });
   if (r) res.status(201).json({ message: 'Círculo guardado como borrador.', circulo: r });
@@ -109,6 +119,7 @@ router.put('/circulos/:circuloId', escritura, async (req, res) => {
         lengua_id=$9, variante_id=$10, inicio=$11, fin=$12, motivo_prorroga=$13, horario=$14, horas_semana=$15, apoyo_ofrecido=$16, apoyo_detalle=$17
       WHERE id=$1 AND institucion_id=$2 RETURNING id, titulo, estado`, [req.params.circuloId, req.params.id, ...columnas(v)])).rows[0];
     await guardarEtapas(client, c.id, v.tipo, v.etapas);
+    await guardarLugar(client, c.id, req.body);
     return c;
   });
   if (r) res.json({ message: 'Borrador actualizado.', circulo: r });

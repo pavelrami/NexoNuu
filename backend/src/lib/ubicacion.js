@@ -20,3 +20,6 @@ export function validarUbicacion(body = {}) {
 // Estados de postulación con los que la persona ya puede ver dónde es.
 export const ACEPTADA_JORNADA = ['aceptada'];
 export const ACEPTADA_CIRCULO = ['aceptada', 'activa', 'concluida'];
+
+/** ¿El formulario trae el lugar? Si no trae ninguno de los tres campos, la ubicación guardada no se toca. */
+export const traeUbicacion = (body = {}) => ['ubicacionLat', 'ubicacionLng', 'ubicacionRef'].some((k) => body[k] !== undefined);
