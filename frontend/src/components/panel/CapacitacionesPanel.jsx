@@ -5,14 +5,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getPanelContenidos, createPanelContenido, editPanelContenido, getPanelCapacitaciones,
   createPanelCapacitacion, editPanelCapacitacion } from '../../api.js';
+import FormMaterial, { MATERIAL_VACIO, materialAFormulario } from '../material/FormMaterial.jsx';
 import { Icon } from '../Icons.jsx';
 import { Tarjeta, Vacio, Chip, plural } from './piezas.jsx';
 import '../../capacitacion.css';
 
 const ESTADO = { en_revision: ['En revisión', 'aviso'], aprobado: ['Aprobado', 'ok'], devuelto: ['Devuelto', 'alerta'], retirado: ['Retirado', 'neutro'] };
-const VACIO_C = { titulo: '', cuerpo: '', autor: '', enlace: '' };
 const VACIO_K = { titulo: '', descripcion: '', activa: false, pasos: [] };
-const urlDe = (id) => (id ? `https://youtu.be/${id}` : '');
 
 export default function CapacitacionesPanel({ institucionId, onError, onSuccess }) {
   const [d, setD] = useState({ cargando: true, propios: [], biblioteca: [], capacitaciones: [] });
@@ -41,34 +40,20 @@ export default function CapacitacionesPanel({ institucionId, onError, onSuccess 
   return <div className="p-grid">
     <div className="p-col">
       <Tarjeta titulo="Materiales de tu institución" icono="book"
-        accion={!contenido && <button type="button" className="btn btn-primary btn-sm" onClick={() => setContenido({ ...VACIO_C })}><Icon name="plus" size={15} /> Proponer material</button>}>
-        {contenido && <form className="p-form cap-form" onSubmit={(e) => { e.preventDefault(); const { id, ...payload } = contenido;
-          guardar(() => (id ? editPanelContenido(institucionId, id, payload) : createPanelContenido(institucionId, payload)), () => setContenido(null)); }}>
-          <label htmlFor="m-titulo">Título *</label>
-          <input id="m-titulo" required minLength={8} maxLength={220} value={contenido.titulo} onChange={(e) => setContenido({ ...contenido, titulo: e.target.value })} />
-          <label htmlFor="m-autor">Autor o fuente *</label>
-          <input id="m-autor" required minLength={3} maxLength={200} value={contenido.autor} onChange={(e) => setContenido({ ...contenido, autor: e.target.value })} />
-          <label htmlFor="m-cuerpo">Resumen * (se muestra aunque el video no cargue)</label>
-          <textarea id="m-cuerpo" required minLength={30} maxLength={5000} rows={5} value={contenido.cuerpo} onChange={(e) => setContenido({ ...contenido, cuerpo: e.target.value })} />
-          <label htmlFor="m-enlace">Enlace de YouTube (opcional)</label>
-          <input id="m-enlace" type="url" maxLength={300} value={contenido.enlace} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => setContenido({ ...contenido, enlace: e.target.value })} aria-describedby="m-enlace-ayuda" />
-          <small id="m-enlace-ayuda" className="p-ayuda">Solo se aceptan youtube.com/watch?v=…, youtu.be/… o youtube.com/embed/…; se guarda únicamente el identificador del video.</small>
-          <p className="p-ayuda">Todo material nace «en revisión». Una persona revisora independiente lo aprueba o te lo devuelve con comentarios; solo ella puede publicarlo en la biblioteca.</p>
-          <div className="p-acciones">
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? 'Enviando…' : contenido.id ? 'Corregir y reenviar' : 'Enviar a revisión'}</button>
-            <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => setContenido(null)}>Cancelar</button>
-          </div>
-        </form>}
+        accion={!contenido && <button type="button" className="btn btn-primary btn-sm" onClick={() => setContenido({ ...MATERIAL_VACIO })}><Icon name="plus" size={15} /> Proponer material</button>}>
+        {contenido && <FormMaterial valor={contenido} onCambio={setContenido} busy={busy} onCancelar={() => setContenido(null)}
+          textoEnviar={contenido.id ? 'Corregir y reenviar' : 'Enviar'}
+          onEnviar={(payload, id) => guardar(() => (id ? editPanelContenido(institucionId, id, payload) : createPanelContenido(institucionId, payload)), () => setContenido(null))} />}
         {d.cargando ? <p className="p-cargando" role="status">Consultando materiales…</p>
-          : d.propios.length === 0 ? <Vacio icono="book" titulo="Aún no propones materiales">Propón uno: texto con un resumen y, si quieres, un video de YouTube.</Vacio>
+          : d.propios.length === 0 ? <Vacio icono="book" titulo="Aún no propones materiales">Agrega un documento oficial o un video.</Vacio>
           : <ul className="p-lista p-lista--apilada">{d.propios.map((c) => {
             const [txt, tono] = ESTADO[c.estado] || [c.estado, 'neutro'];
             return <li key={c.id}>
-              <span className="p-lista-txt"><strong>{c.titulo}</strong><small>{c.autor}{c.youtubeId ? ' · con video' : ''}{c.visibilidad === 'publica' ? ' · en la biblioteca pública' : ''}</small>
+              <span className="p-lista-txt"><strong>{c.titulo}</strong><small>{c.autor}{c.youtubeId ? ' · video' : c.documento ? ' · documento' : ''}{c.visibilidad === 'publica' ? ' · en la biblioteca pública' : ''}</small>
                 {c.comentarioRevision && c.estado !== 'aprobado' && <small className="cap-comentario">{c.estado === 'en_revision' ? 'Comentario anterior' : 'Comentario de revisión'}: {c.comentarioRevision}</small>}</span>
               <span className="p-lista-acc"><Chip tono={tono}>{txt}</Chip>
                 {['en_revision', 'devuelto'].includes(c.estado) && <button type="button" className="btn btn-outline btn-sm" disabled={busy}
-                  onClick={() => setContenido({ id: c.id, titulo: c.titulo, cuerpo: c.cuerpo, autor: c.autor || '', enlace: urlDe(c.youtubeId) })}>
+                  onClick={() => setContenido(materialAFormulario(c))}>
                   {c.estado === 'devuelto' ? 'Corregir' : 'Editar'}<span className="sr-only">: {c.titulo}</span></button>}</span>
             </li>;
           })}</ul>}

@@ -83,3 +83,19 @@ Rama `feat/v2-h-capacitacion` (sale de `feat/v2-g-circulos`). Sin push ni merge.
 - Aviso de privacidad: versión `2026-12-08.2` (participación, evaluaciones, permiso del resumen y YouTube). Las cuentas deberán aceptarlo de nuevo.
 - **No verificado:** la reproducción de un video real de YouTube (la demostración no trae videos y no se cargó ninguno).
 - **Pendiente:** responsable del aviso de privacidad `[completar]`.
+
+## Incremento K: materiales con documento, revisión por la administración y lugar exacto (2026-12-08)
+
+Rama `feat/v2-k-materiales-ubicacion` (sale de `feat/v2-j-flujo-sencillo`). Sin push ni merge.
+
+- **Crear jornada:** el formulario ocupa todo el ancho; se quitó la tarjeta «Cómo sigue tu jornada» y el texto largo. La clase de los 4 pasos del voluntariado se llama ahora `v-pasos` para no chocar con `.p-pasos` de `panel.css`.
+- **Materiales (RN-23 cambiada):** un material es un video de YouTube o un documento https de un sitio terminado en `gob.mx` (`lib/documento.js`) [verificar si se agregan otros dominios oficiales]. No se suben archivos. El PDF se lee dentro del sitio y siempre hay «Abrir documento original».
+- **«Lo terminé»:** tabla nueva `contenido_progreso`; aparece en «Mis avances → Materiales leídos». Solo voluntariado y solo materiales aprobados y públicos.
+- **Revisión (DEC-08 y RN-24 cambiadas):** la administración revisa en `/admin/materiales` (`/revision` redirige) y puede agregar materiales propios, que se publican de inmediato. Nadie decide sobre lo que creó: un material de la administración solo lo retira otra cuenta de administración. El rol `revisor_contenido` ya no da acceso ni se asigna; sigue en la base porque la migración 013 lo crea en cada despliegue.
+- **Lugar exacto:** columnas opcionales `ubicacion_lat`, `ubicacion_lng` y `ubicacion_ref` en `jornadas` y `circulos`, con CHECK de que el punto esté dentro de Oaxaca. La institución lo marca en un mapa («Lugar exacto» en la gestión de la jornada o del círculo). `GET /api/ubicaciones/...` responde solo a la persona aceptada (jornada: `aceptada`; círculo: `aceptada`, `activa` o `concluida`) y a la institución; a cualquier otra cuenta, 403 sin datos. La ficha muestra el mapa y «Cómo llegar» (OpenStreetMap).
+- Migración `015_materiales_y_ubicacion.sql` aplicada dos veces seguidas sin error en la base local `nexo_nuu`; las pruebas de integración la aplican en `nexo_nuu_test`. Reversa en `database/rollback/015_materiales_y_ubicacion.down.sql`.
+- Pruebas del backend con `TEST_DATABASE_URL` (`nexo_nuu_test`): **170 pasan, 0 fallan**. La prueba de «asignar revisor» se cambió por una que comprueba que esa ruta ya no existe.
+- Build del frontend: correcto. Revisado en el navegador: Crear jornada a todo el ancho; formulario de material con documento o video; lugar marcado en el mapa por la institución y visto por la persona asesora activa con «Cómo llegar»; PDF de gob.mx leído dentro del sitio; «Materiales leídos» en Mis avances; `/admin/materiales` con la lista de revisión.
+- `deploy/instalar-vps.sh`: la política de seguridad agrega `frame-src https://gob.mx https://*.gob.mx` para el lector de PDF. **No se desplegó.**
+- **Datos de prueba en `nexo_nuu`:** quedaron dos materiales «prueba K», un lugar en el círculo 1 y otro en la jornada 4. La cuenta `revisor@nexonuu.test` ya no inicia sesión.
+- **No verificado:** cómo se ve el PDF en un teléfono (muchos navegadores móviles no muestran PDF dentro de la página; ahí queda el botón «Abrir documento original»).

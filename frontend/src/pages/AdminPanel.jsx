@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   getAdminResumen, getAdminInstitutions, decideInstitution, decideRepresentative, revokeInstitution,
-  getAdminUsuarios, setAdminUsuarioEstado, setAdminUsuarioAdmin, setAdminUsuarioRevisor, getAdminJornadas, cancelAdminJornada,
+  getAdminUsuarios, setAdminUsuarioEstado, setAdminUsuarioAdmin, getAdminJornadas, cancelAdminJornada,
 } from '../api.js';
 import { Icon } from '../components/Icons.jsx';
 import AccionConMotivo from '../components/AccionConMotivo.jsx';
@@ -22,7 +22,7 @@ const ESTADOS = {
   pendiente: ['En revisión', 'aviso'], verificada: ['Verificada', 'ok'], rechazada: ['Rechazada', 'alerta'], activo: ['Activo', 'ok'],
   revocado: ['Revocado', 'alerta'], bloqueado: ['Bloqueado', 'alerta'],
 };
-const ROLES = { voluntario: ['Voluntariado', 'menta'], representante: ['Institución', 'aviso'], administrador: ['Administración', 'oscuro'], revisor_contenido: ['Revisión de contenido', 'neutro'] };
+const ROLES = { voluntario: ['Voluntariado', 'menta'], representante: ['Institución', 'aviso'], administrador: ['Administración', 'oscuro'] };
 function Estado({ value }) { const [t, tono] = ESTADOS[value] || [value, 'neutro']; return <Chip tono={tono}>{t}</Chip>; }
 const VISTAS = { resumen: 'Panel central', solicitudes: 'Validaciones', instituciones: 'Instituciones verificadas', usuarios: 'Usuarios y voluntariado', jornadas: 'Gestión de jornadas' };
 const ZONA = 'America/Mexico_City';
@@ -337,11 +337,6 @@ export default function AdminPanel({ inicial = 'resumen' }) {
                 {esAdmin
                   ? <AccionConMotivo etiqueta="Quitar administración" peligro onConfirm={(m) => hacer(() => setAdminUsuarioAdmin(u.id, 'retirar', m))} />
                   : <AccionConMotivo etiqueta="Hacer administrador" disabled={u.estado !== 'activo' || !u.correo_verificado} onConfirm={(m) => hacer(() => setAdminUsuarioAdmin(u.id, 'otorgar', m))} />}
-                {u.roles.includes('revisor_contenido')
-                  ? <AccionConMotivo etiqueta="Quitar revisión" peligro onConfirm={(m) => hacer(() => setAdminUsuarioRevisor(u.id, 'retirar', m))} />
-                  : <AccionConMotivo etiqueta="Hacer revisor de contenido" disabled={u.estado !== 'activo' || !u.correo_verificado}
-                    ayuda="Motivo (mínimo 10 caracteres). No podrá revisar materiales propios ni de instituciones con las que tenga vínculo (RN-24)."
-                    onConfirm={(m) => hacer(() => setAdminUsuarioRevisor(u.id, 'otorgar', m))} />}
               </div>}
             </article>;
           })}

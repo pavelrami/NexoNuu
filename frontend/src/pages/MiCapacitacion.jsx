@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getMisCapacitaciones, getMiCapacitacion, marcarPasoVisto } from '../api.js';
 import VideoYoutube from '../components/VideoYoutube.jsx';
-import EnlaceFuente from '../components/EnlaceFuente.jsx';
+import VisorDocumento from '../components/material/VisorDocumento.jsx';
 import { entradaPanel } from '../components/panel/PanelLayout.jsx';
 import { Tarjeta, Vacio, Mensajes, Hilo, Chip } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
@@ -54,7 +54,7 @@ export default function MiCapacitacion() {
           <p className="recurso-meta">Autor: {p.autor}</p>
           <VideoYoutube id={p.youtubeId} titulo={p.titulo} />
           <p className="recurso-cuerpo">{p.cuerpo}</p>
-          <EnlaceFuente url={p.fuenteUrl} />
+          <VisorDocumento url={p.fuenteUrl} titulo={p.titulo} />
           {!p.visto && <button type="button" className="btn btn-primary btn-sm" disabled={trabajando !== null} onClick={() => visto(p)}>
             {trabajando === p.id ? 'Guardando…' : 'Marcar como visto'}</button>}
         </>}

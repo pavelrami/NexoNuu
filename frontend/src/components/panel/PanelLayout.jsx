@@ -16,7 +16,7 @@ function guardarContraido(v) { try { window.localStorage.setItem(LLAVE, v ? '1' 
 const MQ = '(max-width: 1023px)';
 const esCelular = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.(MQ).matches);
 
-const AREA = { voluntario: 'Panel de voluntariado', institucion: 'Área institucional', admin: 'Administración del sistema', revisor: 'Revisión de contenido' };
+const AREA = { voluntario: 'Panel de voluntariado', institucion: 'Área institucional', admin: 'Administración del sistema' };
 
 function Item({ item, contraido }) {
   const { pathname } = useLocation();
@@ -42,9 +42,7 @@ export default function PanelLayout({ rol, nav = [], identidad, titulo, buscar, 
   const [celular, setCelular] = useState(esCelular);
   const sideRef = useRef(null);
   const btnRef = useRef(null);
-  // Incremento H: quien también revisa contenido ve un enlace a /revision en su menú.
-  const navConRevision = rol !== 'revisor' && user?.roles?.includes('revisor_contenido') && !nav.some((i) => i.to === '/revision')
-    ? [...nav, { to: '/revision', label: 'Revisión de contenido', icon: 'eye' }] : nav;
+  const navConRevision = nav;
 
   useEffect(() => {
     const mq = window.matchMedia?.(MQ);

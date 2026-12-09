@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { UbicacionReal } from '../components/mapa/Ubicacion.jsx';
 import { Link, useParams } from 'react-router-dom';
 import { getCirculo, postularAsesor } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -85,6 +86,7 @@ export default function DetalleCirculo() {
           </tbody></table>
           <p className="p-ayuda">La institución te entrevista para comprobar estos datos y te da la formación inicial antes de empezar. Requisitos tomados de las reglas del INEA.</p>
           {esVoluntario && <Link className="detalle-mis" to="/mis-postulaciones?tipo=circulos">Ver mis postulaciones a círculos</Link>}
+          <UbicacionReal tipo="circulos" id={c.id} />
         </article>
         <aside className="detalle-aside" aria-label="Datos del círculo">
           <div className="detalle-panel" data-reveal>

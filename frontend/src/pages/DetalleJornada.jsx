@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { UbicacionReal } from '../components/mapa/Ubicacion.jsx';
 import { Link, useParams } from 'react-router-dom';
 import { getDetalleJornada, postularJornada } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -72,6 +73,7 @@ export default function DetalleJornada() {
             ? <ul className="detalle-lenguas">{j.lenguas.map((l, i) => <li key={`${l.nombre}-${i}`}><Icon name="language" size={17} /><span>{l.nombre}{l.variante ? ` — ${l.variante}` : ''}</span><em className={l.prioridad === 'requerida' ? 'req' : ''}>{l.prioridad}</em></li>)}</ul>
             : <p>No se especifican requisitos lingüísticos.</p>}
           {j.institucion_descripcion && !j.es_demo && <><h2>Sobre la institución</h2><p>{j.institucion_descripcion}</p></>}
+          <UbicacionReal tipo="jornadas" id={j.id} />
         </article>
         <aside className="detalle-aside" aria-label="Datos de la jornada">
           <div className="detalle-panel" data-reveal>

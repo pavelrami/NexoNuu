@@ -232,7 +232,6 @@ export const getMisEvaluaciones = () => jsonRequest('/api/voluntarios/me/evaluac
 export const setCompartirEvaluaciones = (compartir) => jsonRequest('/api/voluntarios/me/compartir-evaluaciones', { method: 'PATCH', payload: { compartir } });
 export const getRevision = () => jsonRequest('/api/revision/contenidos');
 export const decidirRevision = (id, payload) => jsonRequest(`/api/revision/contenidos/${enc(id)}`, { method: 'PATCH', payload });
-export const setAdminUsuarioRevisor = (id, accion, motivo) => adminRequest(`usuarios/${enc(id)}/revisor`, { method: 'PATCH', payload: { accion, motivo } });
 export const getPanelContenidos = (inst) => representativeRequest(circ(inst, 'contenidos'));
 export const createPanelContenido = (inst, payload) => representativeRequest(circ(inst, 'contenidos'), { method: 'POST', payload });
 export const editPanelContenido = (inst, id, payload) => representativeRequest(circ(inst, `contenidos/${enc(id)}`), { method: 'PUT', payload });
@@ -241,3 +240,9 @@ export const createPanelCapacitacion = (inst, payload) => representativeRequest(
 export const editPanelCapacitacion = (inst, id, payload) => representativeRequest(circ(inst, `capacitaciones/${enc(id)}`), { method: 'PUT', payload });
 export const evaluarAsesor = (inst, id, payload) => representativeRequest(circ(inst, `postulaciones-asesor/${enc(id)}/evaluacion`), { method: 'POST', payload });
 export const getResumenEvaluaciones = (inst, id) => representativeRequest(circ(inst, `postulaciones-asesor/${enc(id)}/resumen-evaluaciones`));
+// Incremento K: avance de lectura, materiales de la administración y ubicación real.
+export const getMisTerminados = () => jsonRequest('/api/contenidos/mios/terminados');
+export const marcarTerminado = (id, terminado) => jsonRequest(`/api/contenidos/${enc(id)}/terminado`, { method: terminado ? 'POST' : 'DELETE' });
+export const crearMaterialAdmin = (payload) => jsonRequest('/api/revision/contenidos', { method: 'POST', payload });
+export const getUbicacion = (tipo, id) => jsonRequest(`/api/ubicaciones/${tipo}/${enc(id)}`);
+export const guardarUbicacion = (inst, tipo, id, payload) => jsonRequest(`/api/ubicaciones/instituciones/${enc(inst)}/${tipo}/${enc(id)}`, { method: 'PUT', payload });

@@ -5,6 +5,7 @@
 // - Incremento H: evaluar a la persona asesora al concluir (RN-25) y ver el resumen que ella decide compartir (RN-26).
 // Los límites se muestran ANTES de enviar; el servidor y la base los vuelven a comprobar.
 import { useCallback, useEffect, useState } from 'react';
+import { EditarUbicacion } from '../mapa/Ubicacion.jsx';
 import { Link } from 'react-router-dom';
 import { getPanelCirculos, createPanelCirculo, editPanelCirculo, estadoPanelCirculo, cerrarPanelEtapa,
   getPanelEtapaPostulaciones, decidirAsesor, confirmarFormacionAsesor, bajaAsesorPanel, evaluarAsesor, getResumenEvaluaciones } from '../../api.js';
@@ -140,6 +141,7 @@ export default function CirculosPanel({ institucionId, catalogo, onError, onSucc
             {c.estado === 'publicado' && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => estado(c, 'iniciar')}>Iniciar círculo</button>}
             {c.estado === 'en_curso' && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => window.confirm('¿Concluir el círculo?') && estado(c, 'concluir')}>Concluir</button>}
             {vivo && <Link className="btn btn-outline btn-sm" to={`/circulos/${c.id}`}>Ver ficha pública</Link>}
+            {c.estado !== 'cancelado' && <EditarUbicacion institucionId={institucionId} tipo="circulos" id={c.id} onError={onError} onSuccess={onSuccess} />}
             {['borrador', 'publicado', 'en_curso'].includes(c.estado) && <AccionConMotivo etiqueta="Cancelar círculo" confirmar="Cancelar círculo" minimo={12} peligro disabled={busy}
               ayuda="Motivo (mínimo 12 caracteres). Las solicitudes pendientes se rechazan y las personas asesoras pasan a baja; les avisamos por correo."
               onConfirm={(m) => estado(c, 'cancelar', m)} />}

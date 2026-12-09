@@ -111,7 +111,7 @@ Revisado en `main`, commit `497023e`. La Fase 0 debe confirmar que sigue vigente
 | DEC-05 Duración de la jornada | F | El límite de 7 días era un valor fijo en el código, sin fuente localizada. | Máximo 3 días: la jornada difunde e invita; no enseña a leer. | El INEA realiza jornadas nacionales de 3 días (SEP, 2026). | Convertir una práctica del INEA en un límite del sistema. |
 | DEC-06 Círculos de estudio | G | El sistema solo manejaba jornadas cortas, insuficientes para alfabetizar. | Hasta 10 meses en español y hasta 24 en un círculo bilingüe, por etapas. | 5 a 10 meses en español y 18 a 24 en la ruta bilingüe (INEA, 2014); plazos de 4 y 6 meses (INEA, 2025a). | Usar los plazos de pago de 2025 como duración máxima de cada etapa. |
 | DEC-07 Asesores | G | No existían vacantes por círculo y nadie podía postularse después del inicio. | La institución publica, comprueba requisitos y elige. | Estudios y edad (INEA, 2025b); 24 y 48 horas de formación inicial (INEA, 2014). | Tres perfiles: promotor, asesor y asesor bilingüe. |
-| DEC-08 Capacitación y revisión de contenido | H | No había capacitación ni una revisión independiente de los materiales. | La institución propone y el revisor aprueba. | Separación de funciones (Hu et al., 2006); requisitos del reproductor (Google, s. f.). | Que los videos orienten sin sustituir la formación inicial. |
+| DEC-08 Capacitación y revisión de contenido | H | No había capacitación ni una revisión independiente de los materiales. | La institución propone y la administración aprueba (cambio del incremento K: ya no hay un rol revisor aparte). | Separación de funciones (Hu et al., 2006); requisitos del reproductor (Google, s. f.). | Que los videos orienten sin sustituir la formación inicial. |
 | DEC-09 Evaluación de la persona asesora | H | No existía una referencia del desempeño para otras instituciones. | Asistencia, trato y cumplimiento, de 1 a 3. | Obligaciones del voluntariado (INEA, 2025b); consentimiento revocable (Cámara de Diputados, 2025, art. 7). | La escala de 1 a 3 y el número de criterios. |
 | DEC-10 Contraseña de 15 caracteres | E | El mínimo era de 12 caracteres. | Mínimo de 15 caracteres para cuentas nuevas y cambios de contraseña. | El NIST (2025) pide 15 cuando es el único factor. | No obligar a cambiar las contraseñas existentes. |
 
@@ -131,8 +131,8 @@ Revisado en `main`, commit `497023e`. La Fase 0 debe confirmar que sigue vigente
 | RN-20 | Un círculo bilingüe exige lengua y variante, y la persona asesora debe declarar ambas. | Se rechaza a quien declara otra variante. |
 | RN-21 | La institución confirma la formación inicial antes de que la persona asesora comience. | Sin confirmación no se activa la participación. |
 | RN-22 | Se admiten postulaciones para una etapa mientras haya vacantes. | Se acepta un reemplazo con el círculo en curso. |
-| RN-23 | Todo contenido con enlace externo inicia en revisión y solo se acepta un identificador válido de YouTube. | Se rechaza un enlace de otro dominio. |
-| RN-24 | Nadie aprueba contenido propio ni de su institución. | El intento responde 403. |
+| RN-23 | Todo contenido propuesto por una institución inicia en revisión. Se acepta un identificador válido de YouTube o un documento https de un sitio oficial terminado en `gob.mx` [verificar si se agregan otros dominios oficiales]. No se suben archivos. | Se rechaza un enlace de otro dominio. |
+| RN-24 | Nadie aprueba su propio material ni el de una institución con la que tiene vínculo. Desde el incremento K revisa la administración. | El intento responde 403. |
 | RN-25 | La evaluación usa tres criterios con escala de 1 a 3, sin texto libre, una vez por etapa y solo por la institución organizadora. | Se rechazan el valor 4 y una segunda evaluación. |
 | RN-26 | Otra institución ve el resumen solo si la persona se postuló con ella y dio su consentimiento, que es revocable. | Sin consentimiento no se devuelve ningún dato. |
 | RN-27 | No se crea una cuenta sin registrar la versión aceptada del aviso de privacidad. | El registro sin aceptación se rechaza. |
@@ -185,11 +185,11 @@ La institución comprueba edad, estudios y lengua fuera del sistema y confirma q
 | Crear jornadas, círculos, vacantes y capacitaciones | no | no | **solo su institución** | no | no |
 | Resolver postulaciones y evaluar asesores | no | no | **solo su institución** | no | no |
 | Aprobar, devolver o retirar contenido | no | no | no | **sí, nunca lo propio ni lo de su institución** | no |
-| Autorizar instituciones y asignar revisores | no | no | no | no | **sí** |
+| Autorizar instituciones y revisar materiales | no | no | no | no | **sí** |
 | Ver evaluaciones completas | no | **solo las propias** | las que su institución hizo | no | no |
 | Ver resumen de otras instituciones | no | no | solo con postulación y consentimiento | no | no |
 
-`voluntario` y `representante` nunca se combinan. `revisor_contenido` puede sumarse a otra cuenta, y RN-24 se comprueba igual. Nadie se asigna roles por una ruta pública. El frontend oculta opciones; **el permiso siempre se comprueba en el backend**.
+`voluntario` y `representante` nunca se combinan. `revisor_contenido` ya no se usa desde el incremento K (sigue en la base porque la migración 013 lo crea en cada despliegue); la administración revisa los materiales y RN-24 se comprueba igual. Nadie se asigna roles por una ruta pública. El frontend oculta opciones; **el permiso siempre se comprueba en el backend**.
 
 ## 5. Fase 0: preparación
 

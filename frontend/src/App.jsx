@@ -49,11 +49,6 @@ function AdminOnly({ children }) {
   return user.roles?.includes('administrador') ? children : <Navigate to={panelDe(user)} replace />;
 }
 
-// Incremento H: la bandeja de revisión es solo para el rol revisor_contenido (el servidor también lo comprueba).
-function SoloRevisores({ children }) {
-  const { user } = useAuth();
-  return user?.roles?.includes('revisor_contenido') ? children : <Navigate to={panelDe(user)} replace />;
-}
 
 export default function App() {
   const { pathname } = useLocation();
@@ -108,7 +103,9 @@ export default function App() {
       <Route path="/mi-espacio/sedes" element={<SoloVoluntariado><Sedes/></SoloVoluntariado>}/>
     </Route>
     <Route path="/panel-institucional" element={<Private><SoloRepresentantes><PanelInstitucional/></SoloRepresentantes></Private>}/>
-    <Route path="/revision" element={<Private><SoloRevisores><Revision/></SoloRevisores></Private>}/>
+    {/* Incremento K: los materiales los revisa la administración. /revision queda como redirección. */}
+    <Route path="/admin/materiales" element={<AdminOnly><Revision/></AdminOnly>}/>
+    <Route path="/revision" element={<Navigate to="/admin/materiales" replace/>}/>
     <Route path="/admin" element={<AdminOnly><AdminPanel/></AdminOnly>}/>
     <Route path="/admin/instituciones" element={<AdminOnly><AdminPanel inicial="instituciones"/></AdminOnly>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>

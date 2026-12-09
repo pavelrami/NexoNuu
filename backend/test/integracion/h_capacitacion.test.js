@@ -171,15 +171,13 @@ test('RN-26: sin consentimiento otra institución no recibe ningún dato; el per
   assert.equal((await v.nav.pedir('PATCH', '/api/voluntarios/me/compartir-evaluaciones', { compartir: 'si' })).status, 400);
 });
 
-test('la administración asigna y retira el rol de revisor con motivo; nadie más puede', { skip: omitir }, async () => {
+test('K: el rol revisor_contenido ya no se asigna ni da acceso a la revisión', { skip: omitir }, async () => {
   const admin = await sesion(['administrador']);
   const persona = await crearCuenta(pool, { roles: ['voluntario'] });
-  const ruta = `/api/admin/usuarios/${persona.id}/revisor`;
-  assert.equal((await admin.nav.pedir('PATCH', ruta, { accion: 'otorgar', motivo: 'corto' })).status, 400);
-  assert.equal((await admin.nav.pedir('PATCH', ruta, { accion: 'otorgar', motivo: 'Revisora independiente del piloto.' })).status, 200);
-  assert.equal((await admin.nav.pedir('PATCH', ruta, { accion: 'otorgar', motivo: 'Revisora independiente del piloto.' })).status, 409);
-  assert.equal((await admin.nav.pedir('PATCH', ruta, { accion: 'retirar', motivo: 'Terminó el periodo de revisión.' })).status, 200);
-  const acciones = (await pool.query('SELECT accion FROM decisiones_usuarios WHERE usuario_objetivo_id=$1 ORDER BY id', [persona.id])).rows.map((r) => r.accion);
-  assert.deepEqual(acciones, ['otorgar_revisor', 'retirar_revisor']);
-  assert.equal((await navRev.pedir('PATCH', ruta, { accion: 'otorgar', motivo: 'Intento sin ser administración.' })).status, 403);
+  const r = await admin.nav.pedir('PATCH', `/api/admin/usuarios/${persona.id}/revisor`, { accion: 'otorgar', motivo: 'Revisora independiente del piloto.' });
+  assert.equal(r.status, 404, 'la ruta para asignar revisores ya no existe');
+  const soloRevisor = await crearCuenta(pool, { roles: ['revisor_contenido'] });
+  const n = navegador(base);
+  const entrada = await entrar(n, soloRevisor);
+  assert.notEqual(entrada.status, 200, 'una cuenta que solo tiene revisor_contenido ya no inicia sesión');
 });

@@ -8,13 +8,11 @@ export function rolPrincipal(user) {
   if (roles.includes('administrador')) return 'admin';
   if (roles.includes('representante')) return 'institucion';
   if (roles.includes('voluntario')) return 'voluntario';
-  if (roles.includes('revisor_contenido')) return 'revisor'; // cuenta que SOLO revisa contenido (Incremento H)
   return null;
 }
 
-export const INICIO_PANEL = { admin: '/admin', institucion: '/panel-institucional', voluntario: '/mi-espacio', revisor: '/revision' };
-export const NOMBRE_PANEL = { admin: 'Administración', institucion: 'Panel institucional', voluntario: 'Mi espacio', revisor: 'Revisión de contenido' };
-export const esRevisor = (user) => Boolean(user?.roles?.includes('revisor_contenido'));
+export const INICIO_PANEL = { admin: '/admin', institucion: '/panel-institucional', voluntario: '/mi-espacio' };
+export const NOMBRE_PANEL = { admin: 'Administración', institucion: 'Panel institucional', voluntario: 'Mi espacio' };
 export const panelDe = (user) => INICIO_PANEL[rolPrincipal(user)] || '/';
 
 const PUBLICAS = { to: '/jornadas', label: 'Jornadas públicas', icon: 'globe', externo: true, activo: false };
@@ -41,16 +39,9 @@ export function navAdmin({ vista = null, resumen = null, solicitudes = 0 } = {})
     { to: '/admin?vista=instituciones', label: 'Instituciones verificadas', icon: 'building', activo: vista === 'instituciones', sub: resumen ? cuenta(resumen.instituciones_verificadas, 'activa', 'activas') : null },
     { to: '/admin?vista=jornadas', label: 'Gestión de jornadas', icon: 'calendar', activo: vista === 'jornadas', sub: resumen ? `${resumen.jornadas_publicadas} en curso` : null },
     { to: '/admin?vista=usuarios', label: 'Usuarios y voluntariado', icon: 'users', activo: vista === 'usuarios', sub: resumen ? cuenta(resumen.usuarios, 'cuenta registrada', 'cuentas registradas') : null },
+    { to: '/admin/materiales', label: 'Materiales', icon: 'book', activo: vista === 'materiales' },
     { to: '/admin?vista=solicitudes', label: 'Validaciones', icon: 'flag', activo: vista === 'solicitudes', sub: 'Instituciones y representantes', badge: solicitudes ? String(solicitudes) : null, badgeSr: `${solicitudes} pendientes`, tono: 'alerta' },
     PUBLICAS,
-  ];
-}
-
-// Cuenta que solo revisa contenido: su panel es la bandeja de revisión.
-export function navRevisor() {
-  return [
-    { to: '/revision', label: 'Contenidos por revisar', icon: 'eye', end: true },
-    { to: '/biblioteca', label: 'Biblioteca pública', icon: 'book', externo: true, activo: false },
   ];
 }
 

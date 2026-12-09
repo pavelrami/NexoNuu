@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EditarUbicacion } from './mapa/Ubicacion.jsx';
 import { editRepresentativeDraft, transitionRepresentativeDemo, getRepresentativeJornadaHistory } from '../api.js';
 import { SelectorMunicipio, EditorLenguas, AVISO_DURACION, municipioDe, lenguasParaApi } from './panel/CamposJornada.jsx';
 
@@ -78,6 +79,7 @@ export default function JornadaGestion({ jornada, institucionId, catalogo, onUpd
       <h3>Gestionar jornada</h3>
       <button type="button" className="btn btn-outline btn-sm" aria-expanded="true" onClick={() => setAbierto(false)}>Ocultar</button>
     </div>
+    {jornada.estado !== 'cancelada' && <EditarUbicacion institucionId={institucionId} tipo="jornadas" id={jornada.id} onError={onError} onSuccess={onSuccess} />}
     {jornada.estado === 'borrador' && <>
       <button type="button" className="btn btn-outline" disabled={busy} onClick={() => { setDraft(formFrom(jornada, catalogo)); setEditing(!editing); }}>{editing ? 'Ocultar edición' : 'Editar borrador'}</button>
       {editing && <form className="panel-inst-form panel-inst-editor" onSubmit={saveEdit}>
