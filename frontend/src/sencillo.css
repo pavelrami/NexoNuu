@@ -87,3 +87,111 @@ form input[type=radio],form input[type=checkbox]{width:18px;height:18px;accent-c
 .registro-icono{transform:none;border-radius:12px;width:48px;height:48px}
 .registro-icono svg{transform:none}
 .registro-enviado{background:var(--papel);border-color:var(--linea);border-radius:12px}
+
+/* =========================================================
+   Flujo sencillo (incremento J): menús desplegables, Inicio
+   con pasos y mosaicos, registro con pestañas, pie corto.
+   ========================================================= */
+
+/* ---------- Encabezado ---------- */
+.site-header{border-bottom:1px solid var(--linea)}
+.header-entrar{display:inline-flex;align-items:center;min-height:44px;padding:10px 12px;font-weight:700;font-size:.9rem;color:var(--verde-800)}
+.header-entrar:hover{text-decoration:underline}
+.nav-indicator{display:none}
+.nav-link.active{color:var(--verde-700);box-shadow:inset 0 -3px 0 var(--verde-700)}
+.menu-movil{display:flex;flex-direction:column;border-top:1px solid var(--linea);background:#fff;padding:8px var(--gutter) 16px}
+.menu-movil a{padding:14px 4px;border-bottom:1px solid var(--linea);font-weight:700;color:var(--tinta)}
+.menu-movil a.active{color:var(--verde-700)}
+@media (max-width:640px){.header-entrar{display:none}.header-login{padding:10px 12px}}
+
+/* ---------- Desplegables: cuenta, avisos y búsqueda ---------- */
+.desp{position:relative}
+.desp-btn{position:relative;display:grid;place-items:center;min-width:44px;height:44px;border-radius:12px;border:0;background:none;color:var(--verde-800);cursor:pointer}
+.desp-btn:hover{background:var(--menta-50)}
+.desp-btn--avatar{border-radius:999px;padding:0}
+.desp-n{position:absolute;top:4px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#a8432a;color:#fff;font-size:.66rem;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.desp-caja{position:absolute;right:0;top:calc(100% + 8px);z-index:80;background:#fff;border:1px solid var(--linea);border-radius:12px;box-shadow:0 12px 32px rgba(10,59,51,.14);min-width:280px}
+.desp-caja--cuenta{padding:16px;display:flex;flex-direction:column;gap:6px;width:280px}
+.desp-yo{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid var(--linea)}
+.desp-yo small{color:var(--tinta-3);overflow-wrap:anywhere}
+.desp-item{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--linea);background:#fff;color:var(--tinta);font:inherit;font-weight:600;cursor:pointer;text-align:left}
+.desp-item:hover{background:var(--menta-50);border-color:var(--menta-300)}
+.desp-caja--avisos{width:min(340px,90vw);padding:0;overflow:hidden}
+.desp-titulo{margin:0;padding:14px 16px;font-weight:700;color:var(--verde-800);background:var(--menta-50);border-bottom:1px solid var(--linea)}
+.desp-vacio{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:28px 16px;color:var(--tinta-3)}
+.desp-lista{list-style:none;margin:0;padding:0;max-height:360px;overflow-y:auto}
+.desp-lista li+li{border-top:1px solid var(--linea)}
+.desp-aviso{display:flex;flex-direction:column;gap:2px;padding:12px 16px;color:var(--tinta)}
+.desp-aviso:hover{background:var(--menta-50)}
+.desp-aviso small{color:var(--tinta-3)}
+.desp-caja--buscar{width:min(420px,90vw);padding:14px}
+.desp-caja--buscar label{display:block;font-size:.85rem;font-weight:700;color:var(--verde-800);margin-bottom:6px}
+
+/* ---------- Inicio ---------- */
+.inicio-portada{text-align:center;padding-block:clamp(40px,7vw,80px) clamp(28px,4vw,40px)}
+.inicio-portada h1{font-size:clamp(2rem,1.4rem + 2.6vw,3.2rem);margin:0 0 12px;line-height:1.1}
+.inicio-portada p{font-size:var(--fs-lead);color:var(--tinta-2);margin:0 auto 24px;max-width:560px}
+.inicio-botones{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.inicio-pasos ol{list-style:none;margin:0 auto;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border-radius:12px;overflow:hidden}
+.inicio-pasos li a{display:flex;align-items:center;justify-content:center;gap:12px;min-height:76px;padding:12px;color:#fff;font-weight:700;font-size:1.05rem}
+.inicio-pasos li:nth-child(1) a{background:var(--verde-600)}
+.inicio-pasos li:nth-child(2) a{background:#c45f3c}
+.inicio-pasos li:nth-child(3) a{background:var(--verde-800)}
+.inicio-pasos li:nth-child(4) a{background:#b8771a}
+.inicio-pasos li a:hover{filter:brightness(1.08)}
+.inicio-paso-n{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid currentColor;flex:none}
+.inicio-mosaicos{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding-block:32px}
+.mosaico{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;padding:20px;border-radius:12px;background:var(--verde-700);color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-align:center}
+.mosaico:hover{background:var(--verde-900)}
+.inicio-proximas{padding-block:16px 32px}
+.inicio-fila{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.inicio-fila h2{margin:0;font-size:1.6rem}
+.inicio-dato{color:var(--tinta-3);font-size:.9rem;padding-bottom:40px}
+@media (max-width:900px){
+  .inicio-pasos ol,.inicio-mosaicos{grid-template-columns:1fr 1fr}
+}
+@media (max-width:520px){
+  .inicio-pasos ol{grid-template-columns:1fr}
+  .inicio-pasos li a{justify-content:flex-start;min-height:60px}
+  .mosaico{min-height:110px}
+}
+
+/* ---------- Páginas cortas (Sedes, Otros programas) ---------- */
+.pagina-simple{padding-block:clamp(28px,5vw,48px)}
+.pagina-simple h1{font-size:2rem;margin:0 0 8px}
+.pagina-simple h2{font-size:1.25rem;margin:28px 0 12px}
+.pagina-nota{color:var(--tinta-3);margin:0 0 8px}
+.lista-simple{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lista-simple li{display:flex;flex-direction:column;gap:4px;padding:14px 16px;background:#fff;border:1px solid var(--linea);border-radius:10px}
+.lista-simple small{color:var(--tinta-2)}
+
+/* ---------- Jornadas ---------- */
+.page-hero{padding-block:24px 8px;background:none}
+.page-hero h1{font-size:2rem;margin:0 0 14px}
+.jornadas-buscar{display:flex;gap:8px;max-width:640px;margin-bottom:14px}
+.jornadas-buscar input{flex:1}
+.tabs-rapidas{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ---------- Pestañas (registro, Mis avances) ---------- */
+.p-tabs{display:flex;gap:4px;border-bottom:1px solid var(--linea);margin-bottom:18px}
+.p-tab{flex:0 0 auto;min-height:44px;padding:10px 18px;border:0;background:none;font:inherit;font-weight:700;color:var(--tinta-2);cursor:pointer;box-shadow:inset 0 -3px 0 transparent}
+.p-tab.is-on{color:var(--verde-700);box-shadow:inset 0 -3px 0 var(--verde-700)}
+.auth-card2 .p-tabs .p-tab{flex:1}
+
+/* ---------- Registro con columna de beneficios ---------- */
+.auth-wrap--lado{max-width:960px;display:grid;grid-template-columns:1fr 1.2fr;gap:40px;align-items:start}
+.auth-lado{padding-top:24px;color:var(--tinta-2)}
+.auth-lado ul{padding-left:20px;line-height:1.9;color:var(--tinta)}
+@media (max-width:820px){.auth-wrap--lado{grid-template-columns:1fr;max-width:520px}.auth-lado{order:2;padding-top:0}}
+
+/* ---------- Pie ---------- */
+.footer--simple{background:var(--verde-950);color:var(--menta-100);padding:28px 0 20px}
+.footer--simple .brand{color:#fff}
+.footer-fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.footer-enlaces{display:flex;flex-wrap:wrap;gap:8px 20px}
+.footer-enlaces a{color:var(--menta-100)}
+.footer-enlaces a:hover{color:#fff;text-decoration:underline}
+.footer-legal{font-size:.8rem;color:var(--menta-300);margin-top:16px}
+
+/* ---------- Fuentes plegables ---------- */
+.p-fuentes summary{cursor:pointer;font-size:.85rem;color:var(--tinta-3);font-weight:600}

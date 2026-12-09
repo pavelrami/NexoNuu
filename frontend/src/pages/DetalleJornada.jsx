@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getDetalleJornada, postularJornada } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Portada } from '../components/Ilustraciones.jsx';
 import { Icon } from '../components/Icons.jsx';
 import Nuu from '../components/Nuu.jsx';
 import { useMotion } from '../motion/useMotion.js';
 import '../detalle-jornada.css';
 import { nombreInstitucion, descripcionPublica } from '../utils/jornadaTexto.js';
+import { useBase } from '../utils/base.js';
 
 const fecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Mexico_City' });
 function safeWeb(url) {
@@ -16,6 +16,7 @@ function safeWeb(url) {
 }
 
 export default function DetalleJornada() {
+  const base = useBase();
   const { id } = useParams();
   const { user } = useAuth();
   const ref = useRef(null);
@@ -39,32 +40,29 @@ export default function DetalleJornada() {
     setEnviando(true); setMensaje('');
     try {
       await postularJornada(state.jornada.id);
-      setMensaje('Solicitud registrada como pendiente. Puedes consultarla en Mis postulaciones.');
+      setMensaje('Solicitud enviada. La institución te responderá por correo.');
     } catch (e) { setMensaje(e.message); }
     finally { setEnviando(false); }
   }
 
   const j = state.jornada;
-  const exito = mensaje.startsWith('Solicitud registrada');
+  const exito = mensaje.startsWith('Solicitud enviada');
   return <section className="container inner-page detalle-jornada" ref={ref}>
-    <Link className="detalle-volver" to="/jornadas"><Icon name="arrowLeft" size={17} /> Regresar a jornadas</Link>
+    <Link className="detalle-volver" to={`${base}/jornadas`}><Icon name="arrowLeft" size={17} /> Regresar a jornadas</Link>
     {state.status === 'loading' && <div className="detalle-cargando" role="status"><span className="j-esqueleto" /><p>Cargando información de la jornada…</p></div>}
     {state.status === 'error' && <div role="alert" className="vacio">
       <Nuu className="vacio-nuu" />
       <div><h1 className="detalle-error-titulo">Jornada no disponible</h1><p>{state.error}</p>
-        <Link className="btn btn-outline btn-sm" to="/jornadas">Ver jornadas vigentes</Link></div>
+        <Link className="btn btn-outline btn-sm" to={`${base}/jornadas`}>Ver jornadas vigentes</Link></div>
     </div>}
     {j && <>
-      <div className="detalle-portada" data-rombo>
-        <Portada seed={j.id} region={j.region || ''} />
-      </div>
       <h1 data-split>{j.titulo}</h1>
       <ul className="j-tags detalle-tags" data-reveal>
         <li className="tag"><Icon name="pin" size={14} />{j.comunidad}, {j.municipio}</li>
         {j.region && <li className="tag tag--soft">{j.region}</li>}
         <li className="tag"><Icon name="building" size={14} />{nombreInstitucion(j.institucion)}</li>
       </ul>
-      <div className="detalle-aviso detalle-aviso--ok" role="note" data-reveal>{j.puedePostular ? 'Esta jornada admite solicitudes de voluntariado.' : 'Esta jornada solo se puede consultar por ahora.'}</div>
+      {!j.puedePostular && <div className="detalle-aviso" role="note">Esta jornada ya no recibe postulaciones.</div>}
       <div className="detalle-grid">
         <article className="detalle-panel" data-reveal>
           <h2>Acerca de esta jornada</h2>
@@ -99,11 +97,9 @@ export default function DetalleJornada() {
               {mensaje && <p role="status" className={exito ? 'auth-success' : 'auth-error'}>{mensaje}</p>}
               <Link className="detalle-mis" to="/mis-postulaciones">Ver mis postulaciones</Link>
             </div>}
-            <p className="detalle-nota">No se muestran direcciones exactas: el modelo solo registra comunidad y municipio. Los mapas se activarán cuando haya ubicaciones verificadas.</p>
           </div>
         </aside>
       </div>
-      <Link className="btn btn-outline" to="/jornadas">Explorar otras jornadas</Link>
     </>}
   </section>;
 }

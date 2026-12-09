@@ -9,6 +9,7 @@ import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import { TIPO, REQUISITOS, COMPROMISO, dia } from '../utils/circulos.js';
 import '../detalle-jornada.css';
 import '../circulos.css';
+import { useBase } from '../utils/base.js';
 
 // Fecha de hoy en Oaxaca (AAAA-MM-DD) para distinguir una etapa terminada de una que solo cerró sus postulaciones.
 const hoyOaxaca = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
@@ -16,6 +17,7 @@ const hoyOaxaca = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Me
 // Detalle público de un círculo: horario, etapas con vacantes, lengua, requisitos, apoyo y tasa municipal.
 // Sin datos personales: de cada etapa solo se dice cuántas vacantes quedan.
 export default function DetalleCirculo() {
+  const base = useBase();
   const { id } = useParams();
   const { user } = useAuth();
   const ref = useRef(null);
@@ -43,11 +45,11 @@ export default function DetalleCirculo() {
   const esVoluntario = Boolean(user?.roles?.includes('voluntario'));
   const pct = (n) => Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 });
   return <section className="container inner-page detalle-jornada" ref={ref}>
-    <Link className="detalle-volver" to="/circulos"><Icon name="arrowLeft" size={17} /> Regresar a círculos de estudio</Link>
+    <Link className="detalle-volver" to={`${base}/circulos`}><Icon name="arrowLeft" size={17} /> Regresar a círculos de estudio</Link>
     {state.status === 'loading' && <p className="p-cargando" role="status">Cargando el círculo…</p>}
     {state.status === 'error' && <div role="alert" className="vacio"><Nuu className="vacio-nuu" />
       <div><h1 className="detalle-error-titulo">Círculo no disponible</h1><p>{state.error}</p>
-        <Link className="btn btn-outline btn-sm" to="/circulos">Ver círculos publicados</Link></div></div>}
+        <Link className="btn btn-outline btn-sm" to={`${base}/circulos`}>Ver círculos publicados</Link></div></div>}
     {c && <>
       <h1 data-split>{c.titulo}</h1>
       <ul className="j-tags detalle-tags" data-reveal>
@@ -100,7 +102,7 @@ export default function DetalleCirculo() {
           </div>
         </aside>
       </div>
-      <Link className="btn btn-outline" to="/circulos">Explorar otros círculos</Link>
+      <Link className="btn btn-outline" to={`${base}/circulos`}>Explorar otros círculos</Link>
     </>}
   </section>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../Icons.jsx';
+import { useBase } from '../../utils/base.js';
 import { REGIONES } from '../../data/fuentes.js';
 import { SITIOS_ALFA, TIPOS_ALFA, FUENTES_ALFA, CONSULTA_ALFA, CONTACTO_IEEA } from '../../data/alfabetizacion-oaxaca.js';
 
@@ -34,6 +35,7 @@ function ficha(s) {
 export default function MapaAlfabetizacion({ jornadasPorRegion = {} }) {
   const [tipos, setTipos] = useState(() => new Set(ORDEN));
   const [region, setRegion] = useState('');
+  const base = useBase();
   const [vista, setVista] = useState('mapa');
   const [estado, setEstado] = useState('cargando');
   const [creado, setCreado] = useState(false);
@@ -161,13 +163,16 @@ export default function MapaAlfabetizacion({ jornadasPorRegion = {} }) {
         <span><i className="p-ley-plaza" /> Plaza comunitaria</span>
       </div>
       <p className="p-alfa-jornadas">
-        <Icon name="calendar" size={15} /> {nJornadas ? <>{nJornadas === 1 ? 'Hay 1 jornada' : `Hay ${nJornadas} jornadas`} de Nexo Ñuu {region ? `en ${nombreRegion(region)}` : 'en Oaxaca'}. <Link className="p-link" to="/jornadas">Ver jornadas <Icon name="arrow" size={14} /></Link></>
-          : <>Aún no hay jornadas de Nexo Ñuu {region ? `en ${nombreRegion(region)}` : 'publicadas'}.</>}
+        <Icon name="calendar" size={15} /> {nJornadas ? <>{nJornadas === 1 ? '1 jornada' : `${nJornadas} jornadas`} {region ? `en ${nombreRegion(region)}` : 'en Oaxaca'}. <Link className="p-link" to={`${base}/jornadas`}>Ver jornadas <Icon name="arrow" size={14} /></Link></>
+          : <>Sin jornadas {region ? `en ${nombreRegion(region)}` : 'publicadas'}.</>}
       </p>
-      <p className="p-nota">
-        Sedes públicas del IEEA Oaxaca y del INEA; Nexo Ñuu no tiene convenio con ellas. Horarios y servicios pueden cambiar: confirma antes de ir al <a className="fuente" href={`tel:${CONTACTO_IEEA.tel}`}>{CONTACTO_IEEA.telefono}</a> (IEEA, sede central).
-        {' '}Fuentes: {FUENTES_ALFA.map((f, i) => <span key={f.url}>{i ? '; ' : ''}<a className="fuente" href={f.url} target="_blank" rel="noopener noreferrer">{f.nombre}</a> ({f.fecha})</span>)}. Consulta: {CONSULTA_ALFA}.
-      </p>
+      <details className="p-fuentes">
+        <summary>Fuentes</summary>
+        <p className="p-nota">
+          Sedes públicas del IEEA Oaxaca y del INEA; Nexo Ñuu no tiene convenio con ellas. Confirma horarios al <a className="fuente" href={`tel:${CONTACTO_IEEA.tel}`}>{CONTACTO_IEEA.telefono}</a> (IEEA).
+          {' '}{FUENTES_ALFA.map((f, i) => <span key={f.url}>{i ? '; ' : ''}<a className="fuente" href={f.url} target="_blank" rel="noopener noreferrer">{f.nombre}</a> ({f.fecha})</span>)}. Consulta: {CONSULTA_ALFA}.
+        </p>
+      </details>
     </div>
   </div>;
 }

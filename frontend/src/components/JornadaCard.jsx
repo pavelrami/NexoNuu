@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Portada } from './Ilustraciones.jsx';
 import { Icon } from './Icons.jsx';
 import { nombreInstitucion, descripcionPublica } from '../utils/jornadaTexto.js';
+import { useBase } from '../utils/base.js';
 
 const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Mexico_City' });
 
@@ -19,7 +20,8 @@ function conEnlaces(texto = '') {
 }
 
 export default function JornadaCard({ j, historica = false }) {
-  const href = historica ? null : `/jornadas/${j.id}`;
+  const base = useBase();
+  const href = historica ? null : `${base}/jornadas/${j.id}`;
   const Media = href ? Link : 'div';
   return <div className="j-card-wrap" data-reveal>
     <article className={`j-card${historica ? ' j-card--historica' : ''}`}>

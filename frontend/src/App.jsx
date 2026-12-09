@@ -8,16 +8,14 @@ import DetalleJornada from './pages/DetalleJornada.jsx';
 import Circulos from './pages/Circulos.jsx';
 import DetalleCirculo from './pages/DetalleCirculo.jsx';
 import Biblioteca, { RecursoBiblioteca } from './pages/Biblioteca.jsx';
-import MiCapacitacion from './pages/MiCapacitacion.jsx';
-import MisEvaluaciones from './pages/MisEvaluaciones.jsx';
 import Revision from './pages/Revision.jsx';
 import MisPostulaciones from './pages/MisPostulaciones.jsx';
-import Voluntariado from './pages/Voluntariado.jsx';
-import Instituciones from './pages/Instituciones.jsx';
+import Programas from './pages/Programas.jsx';
+import Sedes from './pages/Sedes.jsx';
+import MisAvances from './pages/MisAvances.jsx';
 import AvisoPrivacidad from './pages/AvisoPrivacidad.jsx';
 import AdminPanel from './pages/AdminPanel.jsx';
 import PanelInstitucional from './pages/PanelInstitucional.jsx';
-import Seguimiento from './pages/Seguimiento.jsx';
 import Login from './pages/Login.jsx';
 import Registro from './pages/Registro.jsx';
 import VerificarCorreo from './pages/VerificarCorreo.jsx';
@@ -29,11 +27,11 @@ import CuentaShell, { IrAlPanel, SoloRepresentantes, SoloVoluntariado } from './
 import { panelDe } from './components/panel/navegacion.js';
 import { PanelEspera } from './components/panel/PanelLayout.jsx';
 import { useAuth } from './context/AuthContext.jsx';
-import { gsap, RM, initLenis, requestRefresh, safe, scrollToTop, watchLayout } from './motion/motion.js';
+import { initLenis, requestRefresh, scrollToTop, watchLayout } from './motion/motion.js';
 import './panel.css';
 
 // Rutas privadas que se muestran como panel (menú lateral, sin la cabecera pública).
-const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/mi-capacitacion', '/mis-evaluaciones',
+const PANEL = ['/panel', '/mi-espacio', '/mis-postulaciones', '/mi-perfil-voluntario', '/mis-avances', '/mi-capacitacion', '/mis-evaluaciones',
   '/panel-institucional', '/admin', '/revision'];
 const esPanel = (p) => PANEL.some((r) => p === r || p.startsWith(`${r}/`));
 
@@ -63,12 +61,9 @@ export default function App() {
 
   useEffect(() => { initLenis(); watchLayout(); }, []);
 
-  // Cada cambio de página: arriba, sin brincos, y una entrada corta del contenido.
+  // Cada cambio de página empieza arriba.
   useLayoutEffect(() => {
     scrollToTop();
-    if (!RM && mainRef.current) {
-      safe(() => gsap.fromTo(mainRef.current, { opacity: 0 }, { opacity: 1, duration: 0.45, ease: 'power1.out', clearProps: 'opacity' }));
-    }
     requestRefresh(60);
   }, [pathname]);
 
@@ -80,9 +75,12 @@ export default function App() {
     <Route path="/circulos/:id" element={<DetalleCirculo/>}/>
     <Route path="/biblioteca" element={<Biblioteca/>}/>
     <Route path="/biblioteca/:id" element={<RecursoBiblioteca/>}/>
-    <Route path="/voluntariado" element={<Voluntariado/>}/>
-    <Route path="/instituciones" element={<Instituciones/>}/>
-    <Route path="/seguimiento" element={<Seguimiento/>}/>
+    <Route path="/sedes" element={<Sedes/>}/>
+    <Route path="/programas" element={<Programas/>}/>
+    {/* Páginas que solo explicaban: ahora llevan directo a la acción */}
+    <Route path="/voluntariado" element={<Navigate to="/registro" replace/>}/>
+    <Route path="/instituciones" element={<Navigate to="/registro?tipo=institucion" replace/>}/>
+    <Route path="/seguimiento" element={<Navigate to="/jornadas?ver=finalizadas" replace/>}/>
     <Route path="/iniciar-sesion" element={<Login/>}/>
     <Route path="/registro" element={<Registro/>}/>
     <Route path="/aviso-de-privacidad" element={<AvisoPrivacidad/>}/>
@@ -99,8 +97,15 @@ export default function App() {
       <Route path="/mi-espacio" element={<SoloVoluntariado><MiEspacio/></SoloVoluntariado>}/>
       <Route path="/mis-postulaciones" element={<SoloVoluntariado><MisPostulaciones/></SoloVoluntariado>}/>
       <Route path="/mi-perfil-voluntario" element={<SoloVoluntariado><PerfilVoluntario/></SoloVoluntariado>}/>
-      <Route path="/mi-capacitacion" element={<SoloVoluntariado><MiCapacitacion/></SoloVoluntariado>}/>
-      <Route path="/mis-evaluaciones" element={<SoloVoluntariado><MisEvaluaciones/></SoloVoluntariado>}/>
+      <Route path="/mis-avances" element={<SoloVoluntariado><MisAvances/></SoloVoluntariado>}/>
+      <Route path="/mi-capacitacion" element={<Navigate to="/mis-avances" replace/>}/>
+      <Route path="/mis-evaluaciones" element={<Navigate to="/mis-avances?tab=evaluaciones" replace/>}/>
+      {/* Jornadas, círculos y sedes también se abren dentro del panel, sin volver al sitio público */}
+      <Route path="/mi-espacio/jornadas" element={<SoloVoluntariado><Jornadas/></SoloVoluntariado>}/>
+      <Route path="/mi-espacio/jornadas/:id" element={<SoloVoluntariado><DetalleJornada/></SoloVoluntariado>}/>
+      <Route path="/mi-espacio/circulos" element={<SoloVoluntariado><Circulos/></SoloVoluntariado>}/>
+      <Route path="/mi-espacio/circulos/:id" element={<SoloVoluntariado><DetalleCirculo/></SoloVoluntariado>}/>
+      <Route path="/mi-espacio/sedes" element={<SoloVoluntariado><Sedes/></SoloVoluntariado>}/>
     </Route>
     <Route path="/panel-institucional" element={<Private><SoloRepresentantes><PanelInstitucional/></SoloRepresentantes></Private>}/>
     <Route path="/revision" element={<Private><SoloRevisores><Revision/></SoloRevisores></Private>}/>

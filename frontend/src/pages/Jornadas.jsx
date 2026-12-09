@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getJornadasConFiltros, getOpcionesJornadas } from '../api.js';
+import { getJornadasConFiltros, getOpcionesJornadas, getJornadasHistoricas } from '../api.js';
 import { Icon } from '../components/Icons.jsx';
 import JornadaCard from '../components/JornadaCard.jsx';
-import Nuu from '../components/Nuu.jsx';
-import { Topo } from '../components/Adornos.jsx';
 import { REGIONES, normalizar, regionDe } from '../data/fuentes.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useBase } from '../utils/base.js';
 import { useMotion } from '../motion/useMotion.js';
 import '../jornadas-filtros.css';
 
@@ -19,7 +17,8 @@ const isoLocal = (d) => {
 };
 
 export default function Jornadas() {
-  const { user } = useAuth();
+  const base = useBase();
+  const [hist, setHist] = useState({ fase: 'idle', items: [] });
   const [params, setParams] = useSearchParams();
   const clave = params.toString();
   const aplicados = useMemo(() => {
@@ -92,56 +91,69 @@ export default function Jornadas() {
   };
   const tabActiva = aplicados.desde && aplicados.hasta ? 'proximas' : (!hayFiltros ? 'todas' : '');
 
+  const verFinalizadas = params.get('ver') === 'finalizadas';
+  const [texto, setTexto] = useState(aplicados.buscar);
+  useEffect(() => { setTexto(aplicados.buscar); }, [aplicados.buscar]);
+  useEffect(() => {
+    if (!verFinalizadas || hist.fase !== 'idle') return;
+    setHist({ fase: 'loading', items: [] });
+    getJornadasHistoricas().then((d) => setHist({ fase: 'done', items: d.jornadas || [] }))
+      .catch(() => setHist({ fase: 'error', items: [] }));
+  }, [verFinalizadas, hist.fase]);
+
   return <div className="jornadas-page" ref={pageRef}>
     <section className="page-hero">
-      <Topo className="page-hero-topo" seed={3} centros={[[0.85, 0.2, 7]]} />
       <div className="container">
-        <h1 data-split>Jornadas y oportunidades de participación</h1>
-        <p className="page-intro" data-reveal>Explora jornadas de alfabetización publicadas por instituciones verificadas en Oaxaca.</p>
-        <div className="tabs-rapidas" role="group" aria-label="Vistas rápidas" data-reveal>
-          <button type="button" className={`tab${tabActiva === 'todas' ? ' is-active' : ''}`} onClick={limpiar}><Icon name="list" size={17} /> Todas</button>
-          <button type="button" className={`tab${tabActiva === 'proximas' ? ' is-active' : ''}`} onClick={proximasDosSemanas}><Icon name="calendar" size={17} /> Próximas 2 semanas</button>
-          <Link className="tab" to={user ? '/mis-postulaciones' : '/iniciar-sesion'}><Icon name="flag" size={17} /> Mis postulaciones</Link>
+        {!base && <h1>Jornadas</h1>}
+        <form className="jornadas-buscar" role="search" onSubmit={(e) => { e.preventDefault(); aplicarFiltros({ ...aplicados, buscar: texto }); }}>
+          <label htmlFor="jornadas-q" className="sr-only">Buscar jornadas</label>
+          <input id="jornadas-q" type="search" maxLength={100} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por jornada, comunidad o municipio" />
+          <button type="submit" className="btn btn-primary">Buscar</button>
+        </form>
+        <div className="tabs-rapidas" role="group" aria-label="Vistas rápidas">
+          <button type="button" className={`tab${tabActiva === 'todas' && !verFinalizadas ? ' is-active' : ''}`} onClick={limpiar}>Todas</button>
+          <button type="button" className={`tab${tabActiva === 'proximas' && !verFinalizadas ? ' is-active' : ''}`} onClick={proximasDosSemanas}>Próximas 2 semanas</button>
+          <button type="button" className={`tab${verFinalizadas ? ' is-active' : ''}`} onClick={() => setParams({ ver: 'finalizadas' })}>Finalizadas</button>
+          <Link className="tab" to={`${base}/sedes`}><Icon name="map" size={16} /> Sedes en el mapa</Link>
         </div>
       </div>
     </section>
     <div className="container jornadas-cuerpo">
-      <div className="jornadas-layout">
+      {verFinalizadas ? <div ref={listRef}>
+        {hist.fase === 'loading' && <p role="status">Buscando jornadas finalizadas…</p>}
+        {hist.fase === 'error' && <p role="alert">No se pudieron consultar las jornadas finalizadas.</p>}
+        {hist.fase === 'done' && hist.items.length === 0 && <p>Todavía no hay jornadas finalizadas.</p>}
+        {hist.items.length > 0 && <div className="j-grid j-grid--2">{hist.items.map((j) => <JornadaCard key={j.id} j={j} historica />)}</div>}
+      </div> : <div className="jornadas-layout">
         <div className="jornadas-main" ref={listRef}>
           <div className="jornadas-resultados" aria-live="polite" aria-atomic="true">
-            <h2>Resultados {estado.fase === 'done' && <span>({estado.items.length} {estado.items.length === 1 ? 'jornada' : 'jornadas'}{estado.total > estado.items.length ? ` de ${estado.total}` : ''})</span>}</h2>
-            {estado.fase === 'loading' && <p>Buscando jornadas…</p>}
-            {estado.fase === 'done' && estado.items.length > 1 && <label className="orden">Ordenar por
+            <h2>{estado.fase === 'done' ? `${estado.items.length} ${estado.items.length === 1 ? 'jornada' : 'jornadas'}` : 'Jornadas'}</h2>
+            {estado.fase === 'done' && estado.items.length > 1 && <label className="orden">Ordenar
               <select value={orden} onChange={(e) => setOrden(e.target.value)}>
-                <option value="proximas">Fecha más próxima</option>
-                <option value="lejanas">Fecha más lejana</option>
+                <option value="proximas">Más próximas</option>
+                <option value="lejanas">Más lejanas</option>
                 <option value="nombre">Nombre (A–Z)</option>
               </select>
             </label>}
           </div>
-          {estado.fase === 'loading' && <div className="j-grid j-grid--2" aria-hidden="true">{[0, 1].map((i) => <div key={i} className="j-esqueleto" />)}</div>}
+          {estado.fase === 'loading' && <p role="status">Buscando jornadas…</p>}
           {estado.fase === 'error' && <div className="notice notice-warning" role="alert">
             <strong>No se pudieron consultar las jornadas.</strong><p>{estado.error}</p>
-            <small>Intenta de nuevo en unos minutos.</small>
           </div>}
-          {estado.fase === 'done' && estado.items.length === 0 && <div className="vacio" data-reveal>
-            <Nuu className="vacio-nuu" />
+          {estado.fase === 'done' && estado.items.length === 0 && <div className="vacio">
             <div>
-              <h3>{hayFiltros ? 'No encontramos jornadas con esos filtros' : 'Todavía no hay jornadas publicadas'}</h3>
-              <p>{hayFiltros ? 'Prueba otra fecha, región o palabra clave.' : 'Las convocatorias futuras verificadas aparecerán aquí.'}</p>
-              {hayFiltros && <button className="btn btn-outline btn-sm limpiar-vacio" type="button" onClick={limpiar}>Ver todas las próximas jornadas</button>}
+              <h3>{hayFiltros ? 'No hay jornadas con esa búsqueda' : 'Todavía no hay jornadas publicadas'}</h3>
+              {hayFiltros && <button className="btn btn-outline btn-sm" type="button" onClick={limpiar}>Ver todas</button>}
             </div>
           </div>}
           {estado.fase === 'done' && estado.items.length > 0 && <div className="j-grid j-grid--2">
             {ordenadas.map((j) => <JornadaCard key={j.id} j={j} />)}
           </div>}
-          <p className="jornadas-aclaracion">Las jornadas finalizadas, como la referencia histórica del IEEA Oaxaca, no aparecen entre las oportunidades vigentes. Consúltalas en <Link to="/seguimiento">Seguimiento</Link>, con su fuente y sin opción de postularse.</p>
         </div>
 
-        <aside className="jornadas-aside" aria-label="Regiones de Oaxaca" data-reveal>
+        <aside className="jornadas-aside" aria-label="Filtrar por región">
           <div className="regiones-card">
-            <h2><Icon name="map" size={19} /> Regiones de Oaxaca</h2>
-            <p>Toca una región para filtrar. El número indica cuántas jornadas visibles hay en ella.</p>
+            <h2>Regiones</h2>
             <div className="regiones-mapa">
               {REGIONES.map((r) => {
                 const nombre = regionReal(r.clave);
@@ -150,21 +162,14 @@ export default function Jornadas() {
                 return <button key={r.clave} type="button" style={{ gridArea: r.area }}
                   className={`region${activa ? ' is-active' : ''}${n ? ' tiene' : ''}`}
                   disabled={!nombre} onClick={() => elegirRegion(r.clave)}
-                  aria-pressed={Boolean(activa)}
-                  title={nombre ? `Filtrar por ${nombre}` : 'Sin comunidades registradas todavía'}>
+                  aria-pressed={Boolean(activa)}>
                   <span>{r.nombre}</span>{n > 0 && <strong>{n}</strong>}
                 </button>;
               })}
             </div>
-            <p className="regiones-nota">Esquema por regiones, no a escala. Las regiones en gris aún no tienen comunidades registradas en la plataforma.</p>
-          </div>
-          <div className="aside-cta">
-            <Nuu className="aside-nuu" />
-            <p><strong>¿Representas a una institución?</strong> Publica jornadas después de verificar tu institución.</p>
-            <Link className="btn btn-outline btn-sm" to="/instituciones">Conocer el proceso <Icon name="arrow" size={15} /></Link>
           </div>
         </aside>
-      </div>
+      </div>}
     </div>
   </div>;
 }

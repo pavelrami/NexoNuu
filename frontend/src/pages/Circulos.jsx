@@ -4,14 +4,15 @@ import { getCirculos, getVolunteerProfile } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Icon } from '../components/Icons.jsx';
 import Nuu from '../components/Nuu.jsx';
-import { Topo } from '../components/Adornos.jsx';
 import { useMotion } from '../motion/useMotion.js';
 import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import { TIPO, COMPROMISO, dia, esCompatible, libresTotal } from '../utils/circulos.js';
 import '../circulos.css';
+import { useBase } from '../utils/base.js';
 
 // Círculos de estudio publicados o en curso. La jornada encuentra e invita; el círculo enseña.
 export default function Circulos() {
+  const base = useBase();
   const { user } = useAuth();
   const esVoluntario = Boolean(user?.roles?.includes('voluntario'));
   const [estado, setEstado] = useState({ fase: 'loading', items: [], error: '' });
@@ -37,16 +38,9 @@ export default function Circulos() {
 
   return <div className="jornadas-page circulos-page" ref={ref}>
     <section className="page-hero">
-      <Topo className="page-hero-topo" seed={5} centros={[[0.85, 0.2, 7]]} />
       <div className="container">
-        <h1 data-split>Círculos de estudio</h1>
-        <p className="page-intro" data-reveal>Un círculo es un grupo pequeño de personas adultas que aprende a leer y escribir con una persona asesora, unas 4 horas por semana.</p>
-        <ol className="circulos-pasos" data-reveal>
-          <li><strong>La jornada invita.</strong> Durante uno a tres días se visita la comunidad y se anota cuántas personas quieren aprender.</li>
-          <li><strong>El círculo enseña.</strong> Avanza por etapas; cada etapa es un módulo del INEA y dura hasta 4 meses (6 si es bilingüe).</li>
-          <li><strong>Tú decides si sigues.</strong> Te postulas a una sola etapa. Al terminarla, la institución te evalúa y tú eliges si continúas.</li>
-        </ol>
-        <p className="page-intro circulos-compromiso" data-reveal><Icon name="info" size={17} /> Quien aprende recibe su certificado del INEA o del IEEA, no de Nexo Ñuu.</p>
+        <h1>Círculos de estudio</h1>
+        <p className="page-intro">Grupos pequeños de personas adultas que aprenden a leer y escribir con una persona asesora. Te postulas a una etapa a la vez.</p>
         {esVoluntario && <label className="casilla circulos-filtro" data-reveal>
           <input type="checkbox" checked={soloCompatibles} onChange={(e) => setSoloCompatibles(e.target.checked)} />
           <span>Ver solo círculos en las lenguas que hablo</span>
@@ -60,7 +54,7 @@ export default function Circulos() {
         <Nuu className="vacio-nuu" />
         <div><h2>{estado.items.length ? 'No hay vacantes compatibles por ahora' : 'Todavía no hay círculos publicados'}</h2>
           <p>{estado.items.length ? 'Revisa las lenguas de tu perfil o consulta todos los círculos.' : 'Cuando una institución publique un círculo, aparecerá aquí.'}</p>
-          <Link className="btn btn-outline btn-sm" to="/jornadas">Ver jornadas</Link></div>
+          <Link className="btn btn-outline btn-sm" to={`${base}/jornadas`}>Ver jornadas</Link></div>
       </div>}
       {visibles.length > 0 && <div className="j-grid j-grid--2">{visibles.map((c) => {
         const libres = libresTotal(c);
@@ -72,7 +66,7 @@ export default function Circulos() {
               <li className="tag tag--soft">{TIPO[c.tipo]}{c.lengua ? ` · ${c.lengua}${c.variante ? ` (${c.variante})` : ''}` : ''}</li>
               <li className="tag"><Icon name="calendar" size={14} />{dia(c.inicio)} – {dia(c.fin)}</li>
             </ul>
-            <h3 className="j-title"><Link to={`/circulos/${c.id}`}>{c.titulo}</Link></h3>
+            <h3 className="j-title"><Link to={`${base}/circulos/${c.id}`}>{c.titulo}</Link></h3>
             <p className="j-desc">{c.descripcion}</p>
             <p className="j-org"><Icon name="building" size={15} /> Organiza: {nombreInstitucion(c.institucion)}</p>
             <p className="circulo-vacantes"><Icon name="users" size={15} />
@@ -80,7 +74,7 @@ export default function Circulos() {
               {c.estado === 'en_curso' && ' · ya empezó'}
             </p>
             {compatible === false && <p className="p-nota">Este grupo pide una lengua que tu perfil no tiene.</p>}
-            <div className="j-actions"><Link className="btn btn-primary btn-sm" to={`/circulos/${c.id}`}>Ver círculo <Icon name="arrow" size={16} /></Link></div>
+            <div className="j-actions"><Link className="btn btn-primary btn-sm" to={`${base}/circulos/${c.id}`}>Ver círculo <Icon name="arrow" size={16} /></Link></div>
           </div>
         </article></div>;
       })}</div>}

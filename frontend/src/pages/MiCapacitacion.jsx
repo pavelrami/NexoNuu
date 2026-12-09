@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { getMisCapacitaciones, getMiCapacitacion, marcarPasoVisto } from '../api.js';
-import { Icon } from '../components/Icons.jsx';
 import VideoYoutube from '../components/VideoYoutube.jsx';
 import EnlaceFuente from '../components/EnlaceFuente.jsx';
 import { entradaPanel } from '../components/panel/PanelLayout.jsx';
-import { PanelCabeza, Tarjeta, Vacio, Mensajes, Hilo, Chip } from '../components/panel/piezas.jsx';
+import { Tarjeta, Vacio, Mensajes, Hilo, Chip } from '../components/panel/piezas.jsx';
 import { useMotion } from '../motion/useMotion.js';
 import { nombreInstitucion } from '../utils/jornadaTexto.js';
 import '../capacitacion.css';
 
-const AVISO = 'La capacitación orienta: no sustituye la formación inicial que confirma la institución, no te activa como persona asesora y no genera constancia.';
+const AVISO = 'La capacitación orienta; no sustituye la formación que da la institución ni genera constancia.';
 
 // «Mi capacitación» (Incremento H): capacitaciones activas de instituciones verificadas, con pasos aprobados.
 export default function MiCapacitacion() {
@@ -44,10 +43,6 @@ export default function MiCapacitacion() {
 
   const k = detalle.k;
   return <div ref={ref}>
-    <PanelCabeza kicker="Aprender · Mi capacitación" titulo="Mi capacitación"
-      acciones={<Link className="btn btn-outline" to="/biblioteca"><Icon name="book" size={17} /> Biblioteca</Link>}>
-      {AVISO}
-    </PanelCabeza>
     <Mensajes error={lista.error || detalle.error || msg.error} exito={msg.exito} />
     {elegida && k ? <Tarjeta titulo={k.titulo} icono="layers" sub={`${nombreInstitucion(k.institucion)} · ${k.avance.vistos} de ${k.avance.total} pasos vistos`}
       accion={<button type="button" className="btn btn-outline btn-sm" onClick={() => setParams({})}>Ver todas</button>}>
@@ -75,5 +70,6 @@ export default function MiCapacitacion() {
               {c.avance.vistos ? 'Continuar' : 'Empezar'}<span className="sr-only">: {c.titulo}</span></button></span>
           </li>)}</ul>}
       </Tarjeta>}
+    <p className="p-nota">{AVISO}</p>
   </div>;
 }

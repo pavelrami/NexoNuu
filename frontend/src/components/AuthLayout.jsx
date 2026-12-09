@@ -5,8 +5,9 @@ import { Icon } from './Icons.jsx';
 // Diseño compartido de las pantallas de cuenta: una sola tarjeta centrada con el formulario.
 // panelTitulo, panelTexto y kicker se aceptan por compatibilidad, pero la vista sencilla no los muestra.
 // eslint-disable-next-line no-unused-vars
-export default function AuthLayout({ kicker, titulo, subtitulo, panelTitulo, panelTexto, children }) {
-  return <section className="container auth-wrap auth-wrap--simple">
+export default function AuthLayout({ kicker, titulo, subtitulo, panelTitulo, panelTexto, lado, children }) {
+  return <section className={`container auth-wrap auth-wrap--simple${lado ? ' auth-wrap--lado' : ''}`}>
+    {lado && <div className="auth-lado">{lado}</div>}
     <div className="auth-card2">
       <div className="auth-marca"><Isotipo /><span>Nexo <strong>Ñuu</strong></span></div>
       <h1>{titulo}</h1>
