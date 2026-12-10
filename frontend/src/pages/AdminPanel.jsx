@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   getAdminResumen, getAdminInstitutions, decideInstitution, decideRepresentative, revokeInstitution,
-  getAdminUsuarios, setAdminUsuarioEstado, setAdminUsuarioAdmin, getAdminJornadas, cancelAdminJornada,
+  getAdminUsuarios, setAdminUsuarioEstado, setAdminUsuarioAdmin, getAdminJornadas, cancelAdminJornada, getCirculosRevision,
 } from '../api.js';
 import { Icon } from '../components/Icons.jsx';
 import AccionConMotivo from '../components/AccionConMotivo.jsx';
@@ -49,6 +49,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   const [instituciones, setInstituciones] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
   const [jornadas, setJornadas] = useState([]);
+  const [circulosRev, setCirculosRev] = useState([]); // círculos que esperan la revisión de la administración
   const [buscar, setBuscar] = useState(buscarQ);
   const [filtroU, setFiltroU] = useState('todos');
   const [filtroI, setFiltroI] = useState('todas');
@@ -62,6 +63,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   const cargar = useCallback(async () => {
     const [r, i, u, j] = await Promise.all([getAdminResumen(), getAdminInstitutions(), getAdminUsuarios(), getAdminJornadas()]);
     setResumen(r.resumen); setInstituciones(i.instituciones || []); setUsuarios(u.usuarios || []); setJornadas(j.jornadas || []);
+    getCirculosRevision().then((c) => setCirculosRev(c.circulos || [])).catch(() => setCirculosRev([]));
   }, []);
   useEffect(() => {
     let activo = true;
@@ -121,7 +123,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
   const contarJ = (e) => jornadas.filter((j) => j.estado === e).length;
   const jornadasVis = jornadas.filter((j) => (filtroJ === 'todas' || j.estado === filtroJ) && (!region || claveRegion(j.region || '') === region));
 
-  const nav = navAdmin({ vista, resumen, solicitudes: nSolicitudes });
+  const nav = navAdmin({ vista, resumen, solicitudes: nSolicitudes, circulos: circulosRev.length });
   const identidad = <div className="p-ident">
     <span className="p-ident-logo p-ident-logo--admin" aria-hidden="true"><Icon name="shield" size={20} /></span>
     <span className="p-ident-txt"><strong>Administración general</strong><small><i className="p-punto" aria-hidden="true" /> Permisos de administración</small></span>
@@ -388,6 +390,7 @@ export default function AdminPanel({ inicial = 'resumen' }) {
     avisos={[
       ...pendientesInst.map((i) => ({ id: `ai${i.id}`, texto: 'Institución por verificar', sub: i.nombre, to: '/admin?vista=solicitudes' })),
       ...pendientesRep.map((r) => ({ id: `ar${r.inst.id}-${r.correo}`, texto: `${r.nombre} quiere representar una institución`, sub: r.inst.nombre, to: '/admin?vista=solicitudes' })),
+      ...circulosRev.map((c) => ({ id: `ac${c.id}`, texto: 'Círculo de estudio por revisar', sub: c.titulo, to: '/admin/circulos' })),
     ]}>
     <div ref={ref}>
       {vista === 'resumen' && <h1 className="sr-only">Panel de administración · Resumen global</h1>}

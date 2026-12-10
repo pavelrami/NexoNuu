@@ -121,11 +121,11 @@ Revisado en `main`, commit `497023e`. La Fase 0 debe confirmar que sigue vigente
 |---|---|---|
 | RN-11 | Una jornada dura como máximo 3 días naturales. | Se aceptan 3 días y se rechazan 4. |
 | RN-12 | Un círculo en español dura hasta 10 meses y uno bilingüe hasta 24, con días y horario; la prórroga bilingüe exige motivo. | Se aceptan 10 y 24 meses; se rechaza un día más sin prórroga. |
-| RN-13 | Solo se crean o publican jornadas y círculos en municipios cuya tasa de analfabetismo sea mayor que la estatal del mismo año y fuente. | Se acepta Coicoyán de las Flores; se rechazan Oaxaca de Juárez y un municipio sin dato. |
+| RN-13 | Solo se crean o publican jornadas en municipios cuya tasa de analfabetismo sea mayor que la estatal del mismo año y fuente. *(Actualizada el 2026-12-09: los círculos ya no piden municipio; el lugar se marca en el mapa y la administración lo revisa.)* | Se acepta Coicoyán de las Flores; se rechazan Oaxaca de Juárez y un municipio sin dato. |
 | RN-14 | Una cuenta institucional no autorizada no puede iniciar sesión por ningún medio. | Contraseña y Google responden 403 y no crean sesión. |
 | RN-15 | Una cuenta no puede tener a la vez los roles de voluntariado y representante. | La base de datos rechaza la segunda asignación. |
 | RN-16 | Al rechazar o revocar una institución, su cuenta queda sin acceso y no recibe otro rol. | Tras revocar, se cierran las sesiones y el ingreso responde 403. |
-| RN-17 | Un círculo nace de una jornada finalizada o de una justificación escrita. | Se rechaza un círculo sin jornada ni motivo. |
+| RN-17 | *(Actualizada el 2026-12-09.)* Un círculo no necesita jornada de origen ni comunidad: necesita el lugar marcado en el mapa (con localidad y municipio) y la revisión de la administración, que lo publica o lo devuelve con observaciones. | Sin etapas o sin lugar no se envía a revisión; en revisión no se edita; solo la administración publica. |
 | RN-18 | Cada etapa dura hasta 4 meses en español y hasta 6 en un círculo bilingüe. | Se rechazan 5 y 7 meses. |
 | RN-19 | Solo se postulan personas que declaran tener 18 años o más; la institución lo comprueba antes de aceptar. | Sin la declaración se responde 403. |
 | RN-20 | Un círculo bilingüe exige lengua y variante, y la persona asesora debe declarar ambas. | Se rechaza a quien declara otra variante. |

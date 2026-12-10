@@ -54,7 +54,7 @@ export default function DetalleCirculo() {
     {c && <>
       <h1 data-split>{c.titulo}</h1>
       <ul className="j-tags detalle-tags" data-reveal>
-        <li className="tag"><Icon name="pin" size={14} />{c.comunidad}, {c.municipio}</li>
+        <li className="tag"><Icon name="pin" size={14} />{c.lugar}</li>
         {c.region && <li className="tag tag--soft">{c.region}</li>}
         <li className="tag"><Icon name="building" size={14} />{nombreInstitucion(c.institucion)}</li>
         <li className="tag tag--soft">{TIPO[c.tipo]}</li>

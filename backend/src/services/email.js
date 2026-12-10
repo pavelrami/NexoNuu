@@ -219,3 +219,18 @@ export function sendCirculoCanceladoEmail(to, { nombre, circulo, institucion, mo
     },
   });
 }
+
+// Ajuste del 2026-12-09: la administración revisa cada círculo antes de publicarlo.
+export function sendCirculoRevisadoEmail(to, { nombre, circulo, aprobado, observacion }) {
+  return enviarCorreo({
+    to, etiqueta: 'CIRCULO', subject: aprobado ? `Círculo publicado · ${circulo}` : `Círculo con observaciones · ${circulo}`,
+    contenido: {
+      titulo: aprobado ? 'Tu círculo de estudio ya está publicado' : 'Tu círculo de estudio necesita cambios',
+      saludo: nombre ? `Hola, ${nombre}:` : 'Hola:',
+      parrafos: aprobado
+        ? [`La administración revisó «${circulo}» y lo publicó.`, 'Ya puede recibir solicitudes de personas asesoras. Las verás en Postulaciones.']
+        : [`La administración revisó «${circulo}» y lo regresó a borrador.`, `Qué corregir: ${observacion}`, 'Edítalo y vuelve a enviarlo a revisión.'],
+      boton: { texto: 'Ir a mis círculos', url: `${APP_URL()}/panel-institucional?vista=circulos` },
+    },
+  });
+}

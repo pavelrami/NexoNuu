@@ -32,7 +32,7 @@ export function navInstitucion({ vista = null, publicadas = 0, pendientes = 0 } 
   ];
 }
 
-export function navAdmin({ vista = null, resumen = null, solicitudes = 0 } = {}) {
+export function navAdmin({ vista = null, resumen = null, solicitudes = 0, circulos = 0 } = {}) {
   const cuenta = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   return [
     { to: '/admin', label: 'Panel central', icon: 'grid', activo: vista === 'resumen' },
@@ -40,6 +40,7 @@ export function navAdmin({ vista = null, resumen = null, solicitudes = 0 } = {})
     { to: '/admin?vista=jornadas', label: 'Gestión de jornadas', icon: 'calendar', activo: vista === 'jornadas', sub: resumen ? `${resumen.jornadas_publicadas} en curso` : null },
     { to: '/admin?vista=usuarios', label: 'Usuarios y voluntariado', icon: 'users', activo: vista === 'usuarios', sub: resumen ? cuenta(resumen.usuarios, 'cuenta registrada', 'cuentas registradas') : null },
     { to: '/admin/materiales', label: 'Materiales', icon: 'book', activo: vista === 'materiales' },
+    { to: '/admin/circulos', label: 'Círculos por revisar', icon: 'layers', activo: vista === 'circulos', badge: circulos ? String(circulos) : null, badgeSr: `${circulos} por revisar`, tono: 'alerta' },
     { to: '/admin?vista=solicitudes', label: 'Validaciones', icon: 'flag', activo: vista === 'solicitudes', sub: 'Instituciones y representantes', badge: solicitudes ? String(solicitudes) : null, badgeSr: `${solicitudes} pendientes`, tono: 'alerta' },
     PUBLICAS,
   ];

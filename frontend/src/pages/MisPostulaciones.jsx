@@ -72,7 +72,7 @@ export default function MisPostulaciones() {
         : <div className="p-tabla-marco"><table className="p-tabla">
           <thead><tr><th scope="col">Círculo y etapa</th><th scope="col">Institución</th><th scope="col">Fechas</th><th scope="col">Estado</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
           <tbody>{asesor.filas.map((p) => <tr key={p.id}>
-            <td className="p-celda-t"><strong>{p.titulo}</strong><small>Etapa {p.orden}: {p.modulo} · {TIPO[p.tipo]}</small><small>{p.comunidad}, {p.municipio}</small></td>
+            <td className="p-celda-t"><strong>{p.titulo}</strong><small>Etapa {p.orden}: {p.modulo} · {TIPO[p.tipo]}</small><small>{p.lugar}</small></td>
             <td data-label="Institución">{nombreInstitucion(p.institucion)}</td>
             <td data-label="Fechas" className="p-num">{dia(p.etapaInicio)}<small>al {dia(p.etapaFin)}</small></td>
             <td data-label="Estado"><span className="p-chips"><EstadoPostulacion estado={p.estado} /></span>

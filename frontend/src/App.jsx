@@ -9,6 +9,7 @@ import Circulos from './pages/Circulos.jsx';
 import DetalleCirculo from './pages/DetalleCirculo.jsx';
 import Biblioteca, { RecursoBiblioteca } from './pages/Biblioteca.jsx';
 import Revision from './pages/Revision.jsx';
+import RevisionCirculos from './pages/RevisionCirculos.jsx';
 import MisPostulaciones from './pages/MisPostulaciones.jsx';
 import Programas from './pages/Programas.jsx';
 import Sedes from './pages/Sedes.jsx';
@@ -105,6 +106,7 @@ export default function App() {
     <Route path="/panel-institucional" element={<Private><SoloRepresentantes><PanelInstitucional/></SoloRepresentantes></Private>}/>
     {/* Incremento K: los materiales los revisa la administración. /revision queda como redirección. */}
     <Route path="/admin/materiales" element={<AdminOnly><Revision/></AdminOnly>}/>
+    <Route path="/admin/circulos" element={<AdminOnly><RevisionCirculos/></AdminOnly>}/>
     <Route path="/revision" element={<Navigate to="/admin/materiales" replace/>}/>
     <Route path="/admin" element={<AdminOnly><AdminPanel/></AdminOnly>}/>
     <Route path="/admin/instituciones" element={<AdminOnly><AdminPanel inicial="instituciones"/></AdminOnly>}/>

@@ -81,15 +81,17 @@ export function validarCirculo(body) {
   const titulo = texto(body.titulo), descripcion = texto(body.descripcion), horario = texto(body.horario);
   if (titulo.length < 8 || titulo.length > 220) return err(400, 'DATOS_INVALIDOS', 'El título debe tener entre 8 y 220 caracteres.');
   if (descripcion.length < 30 || descripcion.length > 2000) return err(400, 'DATOS_INVALIDOS', 'La descripción debe tener entre 30 y 2000 caracteres.');
-  if (!idValido(body.comunidadId)) return err(400, 'DATOS_INVALIDOS', 'Selecciona una comunidad válida.');
+  // Ajuste del 2026-12-09: la comunidad y la jornada de origen ya no se piden (el lugar se marca en el mapa).
+  // Si llegan (círculos anteriores o formularios viejos), se validan y se guardan.
+  const comunidadId = body.comunidadId ? String(body.comunidadId) : null;
+  if (comunidadId && !idValido(comunidadId)) return err(400, 'DATOS_INVALIDOS', 'Comunidad inválida.');
+  const lugar = texto(body.lugar);
+  if (lugar && (lugar.length < 3 || lugar.length > 200)) return err(400, 'DATOS_INVALIDOS', 'La localidad y el municipio van de 3 a 200 caracteres.');
   if (!['espanol', 'bilingue'].includes(body.tipo)) return err(400, 'DATOS_INVALIDOS', 'Indica si el círculo es en español o bilingüe.');
   const tipo = body.tipo;
-  // RN-17: nace de una jornada finalizada o de una justificación escrita.
   const jornadaId = body.jornadaId ? String(body.jornadaId) : null;
   if (jornadaId && !idValido(jornadaId)) return err(400, 'DATOS_INVALIDOS', 'Jornada de origen inválida.');
-  const motivoSinJornada = jornadaId ? null : texto(body.motivoSinJornada);
-  if (!jornadaId && motivoSinJornada.length < 30) return err(422, 'ORIGEN_REQUERIDO', 'Indica la jornada finalizada de origen o explica por qué se abre el círculo sin ella (30 caracteres o más).');
-  if (motivoSinJornada && motivoSinJornada.length > 1000) return err(400, 'DATOS_INVALIDOS', 'El motivo admite hasta 1000 caracteres.');
+  const motivoSinJornada = jornadaId ? null : texto(body.motivoSinJornada).slice(0, 1000);
   // RN-20: el círculo bilingüe exige lengua y variante.
   let lenguaId = null, varianteId = null;
   if (tipo === 'bilingue') {
@@ -110,21 +112,23 @@ export function validarCirculo(body) {
   const apoyoDetalle = apoyoOfrecido ? texto(body.apoyoDetalle).slice(0, 300) || null : null;
   const etapas = validarEtapas(body.etapas, { tipo, inicio: body.inicio, fin: body.fin });
   if (!etapas.ok) return etapas;
-  return { ok: true, value: { titulo, descripcion, comunidadId: String(body.comunidadId), tipo, jornadaId, motivoSinJornada: motivoSinJornada || null,
+  return { ok: true, value: { titulo, descripcion, comunidadId, lugar: lugar || null, tipo, jornadaId, motivoSinJornada: motivoSinJornada || null,
     lenguaId, varianteId, inicio: body.inicio, fin: body.fin, motivoProrroga: duracion.prorroga ? motivoProrroga : null,
     horario, horasSemana, apoyoOfrecido, apoyoDetalle, etapas: etapas.value } };
 }
 
 /**
- * Cambios de estado del círculo: borrador → publicado → en_curso → concluido; cancelar antes de concluir.
- * `etapas` = número de etapas; `activosPrimeraEtapa` = asesores activos en la etapa 1.
+ * Cambios de estado que hace la institución: borrador → en_revision (la administración publica) → en_curso → concluido;
+ * cancelar antes de concluir. `etapas` = número de etapas; `conLugar` = tiene punto en el mapa y localidad;
+ * `activosPrimeraEtapa` = asesores activos en la etapa 1.
  */
-export function transicionCirculo({ estado, accion, etapas = 0, activosPrimeraEtapa = 0, motivo = '' }) {
+export function transicionCirculo({ estado, accion, etapas = 0, conLugar = false, activosPrimeraEtapa = 0, motivo = '' }) {
   const m = texto(motivo);
-  if (accion === 'publicar') {
-    if (estado !== 'borrador') return err(409, 'ESTADO_INVALIDO', 'Solo se publica un borrador.');
-    if (etapas < 1) return err(409, 'SIN_ETAPAS', 'Agrega al menos una etapa antes de publicar.');
-    return { ok: true, estado: 'publicado' };
+  if (accion === 'enviar') {
+    if (estado !== 'borrador') return err(409, 'ESTADO_INVALIDO', 'Solo se envía a revisión un borrador.');
+    if (etapas < 1) return err(409, 'SIN_ETAPAS', 'Agrega al menos una etapa antes de enviarlo a revisión.');
+    if (!conLugar) return err(409, 'SIN_LUGAR', 'Marca el lugar en el mapa y escribe la localidad antes de enviarlo a revisión.');
+    return { ok: true, estado: 'en_revision' };
   }
   if (accion === 'iniciar') {
     if (estado !== 'publicado') return err(409, 'ESTADO_INVALIDO', 'Solo se inicia un círculo publicado.');
@@ -136,7 +140,7 @@ export function transicionCirculo({ estado, accion, etapas = 0, activosPrimeraEt
     return { ok: true, estado: 'concluido' };
   }
   if (accion === 'cancelar') {
-    if (!['borrador', 'publicado', 'en_curso'].includes(estado)) return err(409, 'ESTADO_INVALIDO', 'Este círculo ya concluyó o fue cancelado.');
+    if (!['borrador', 'en_revision', 'publicado', 'en_curso'].includes(estado)) return err(409, 'ESTADO_INVALIDO', 'Este círculo ya concluyó o fue cancelado.');
     if (m.length < 12 || m.length > 1000) return err(400, 'DATOS_INVALIDOS', 'Escribe el motivo de la cancelación (12 a 1000 caracteres).');
     return { ok: true, estado: 'cancelado', motivo: m };
   }
@@ -186,4 +190,19 @@ export function validarCierreEtapa(body) {
   const ok = (v) => Number.isInteger(v) && v >= 0 && v <= 100000;
   if (!ok(a) || !ok(c)) return err(400, 'DATOS_INVALIDOS', 'Indica cuántas personas siguen activas y cuántas concluyeron (enteros de 0 o más).');
   return { ok: true, personasActivas: a, personasConcluyeron: c };
+}
+
+/**
+ * Revisión de la administración (ajuste del 2026-12-09): un círculo `en_revision` se publica o vuelve a borrador
+ * con observaciones (12 a 1000 caracteres) para que la institución lo corrija.
+ */
+export function decisionRevisionCirculo({ estado, decision, motivo = '' }) {
+  if (estado !== 'en_revision') return err(409, 'ESTADO_INVALIDO', 'Este círculo ya no está en revisión.');
+  if (decision === 'aprobar') return { ok: true, estado: 'publicado', observacion: null };
+  if (decision === 'devolver') {
+    const m = texto(motivo);
+    if (m.length < 12 || m.length > 1000) return err(400, 'DATOS_INVALIDOS', 'Escribe qué debe corregir la institución (12 a 1000 caracteres).');
+    return { ok: true, estado: 'borrador', observacion: m };
+  }
+  return err(400, 'DATOS_INVALIDOS', 'Decisión no permitida.');
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sumarMeses, fechaValida, revisarDuracionCirculo, validarEtapas, validarCirculo, transicionCirculo,
+import { sumarMeses, fechaValida, revisarDuracionCirculo, validarEtapas, validarCirculo, transicionCirculo, decisionRevisionCirculo,
   etapaAdmite, cumpleLengua, validarDecisionAsesor, validarFormacion, validarCierreEtapa } from '../src/lib/circulos.js';
 
 const base = { titulo: 'Círculo de estudio de prueba', descripcion: 'Círculo ficticio para comprobar las reglas de duración y etapas.',
@@ -47,18 +47,24 @@ test('etapas en orden, sin encimarse y dentro del círculo', () => {
   assert.equal(validarEtapas([{ ...e1, vacantes: 0 }], c).ok, false);
 });
 
-test('RN-17: sin jornada de origen se exige el motivo; RN-20: el bilingüe exige lengua y variante', () => {
+test('Ajuste 2026-12-09: la comunidad y la jornada de origen son opcionales; RN-20: el bilingüe exige lengua y variante', () => {
   assert.equal(validarCirculo(base).ok, true);
-  assert.equal(validarCirculo({ ...base, motivoSinJornada: '' }).code, 'ORIGEN_REQUERIDO');
+  const sinOrigen = validarCirculo({ ...base, comunidadId: '', motivoSinJornada: '', lugar: 'Santiago Yaitepec, Oaxaca' });
+  assert.equal(sinOrigen.ok, true);
+  assert.equal(sinOrigen.value.comunidadId, null); assert.equal(sinOrigen.value.lugar, 'Santiago Yaitepec, Oaxaca');
+  assert.equal(validarCirculo({ ...base, lugar: 'ab' }).code, 'DATOS_INVALIDOS');
   assert.equal(validarCirculo({ ...base, motivoSinJornada: '', jornadaId: '7' }).ok, true);
   assert.equal(validarCirculo({ ...base, tipo: 'bilingue', lenguaId: '2' }).code, 'LENGUA_REQUERIDA');
   assert.equal(validarCirculo({ ...base, tipo: 'bilingue', lenguaId: '2', varianteId: '5' }).ok, true);
   assert.equal(validarCirculo({ ...base, horasSemana: 3 }).ok, false);
 });
 
-test('estados: publicar exige etapas; iniciar exige un asesor activo en la etapa 1; cancelar exige motivo', () => {
-  assert.equal(transicionCirculo({ estado: 'borrador', accion: 'publicar', etapas: 0 }).code, 'SIN_ETAPAS');
-  assert.equal(transicionCirculo({ estado: 'borrador', accion: 'publicar', etapas: 1 }).estado, 'publicado');
+test('estados: enviar a revisión exige etapas y lugar; iniciar exige un asesor activo en la etapa 1; cancelar exige motivo', () => {
+  assert.equal(transicionCirculo({ estado: 'borrador', accion: 'enviar', etapas: 0, conLugar: true }).code, 'SIN_ETAPAS');
+  assert.equal(transicionCirculo({ estado: 'borrador', accion: 'enviar', etapas: 1, conLugar: false }).code, 'SIN_LUGAR');
+  assert.equal(transicionCirculo({ estado: 'borrador', accion: 'enviar', etapas: 1, conLugar: true }).estado, 'en_revision');
+  assert.equal(transicionCirculo({ estado: 'borrador', accion: 'publicar', etapas: 1 }).ok, false, 'la institución ya no publica');
+  assert.equal(transicionCirculo({ estado: 'en_revision', accion: 'cancelar', motivo: 'Motivo suficientemente largo' }).estado, 'cancelado');
   assert.equal(transicionCirculo({ estado: 'publicado', accion: 'iniciar', activosPrimeraEtapa: 0 }).code, 'SIN_ASESOR_ACTIVO');
   assert.equal(transicionCirculo({ estado: 'publicado', accion: 'iniciar', activosPrimeraEtapa: 1 }).estado, 'en_curso');
   assert.equal(transicionCirculo({ estado: 'en_curso', accion: 'concluir' }).estado, 'concluido');
@@ -91,4 +97,12 @@ test('aceptar exige confirmar requisitos; la formación muestra la referencia si
   assert.equal(validarFormacion(0, 'espanol').ok, false);
   assert.equal(validarCierreEtapa({ personasActivas: 8, personasConcluyeron: 6 }).ok, true);
   assert.equal(validarCierreEtapa({ personasActivas: -1, personasConcluyeron: 0 }).ok, false);
+});
+
+test('revisión de la administración: aprobar publica; devolver exige observaciones y regresa a borrador', () => {
+  assert.equal(decisionRevisionCirculo({ estado: 'en_revision', decision: 'aprobar' }).estado, 'publicado');
+  assert.equal(decisionRevisionCirculo({ estado: 'en_revision', decision: 'devolver', motivo: 'corto' }).code, 'DATOS_INVALIDOS');
+  const d = decisionRevisionCirculo({ estado: 'en_revision', decision: 'devolver', motivo: 'Corrige el horario y el lugar.' });
+  assert.equal(d.estado, 'borrador'); assert.equal(d.observacion, 'Corrige el horario y el lugar.');
+  assert.equal(decisionRevisionCirculo({ estado: 'publicado', decision: 'aprobar' }).code, 'ESTADO_INVALIDO');
 });

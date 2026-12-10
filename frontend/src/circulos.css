@@ -49,3 +49,29 @@
 .circulo-cierre input{width:100%;min-height:42px;padding:8px 10px;border:1.5px solid var(--p-borde-2,#cfd8d4);border-radius:10px;font:inherit}
 .circulo-cierre .btn{justify-self:start}
 @media (max-width:640px){.circulo-resumen{grid-template-columns:1fr}}
+
+/* Panel de círculos más claro (ajuste del 2026-12-09) */
+.circ-guia{background:#fff;border:1px solid var(--linea);border-radius:var(--r-md,14px);padding:16px 18px;margin-bottom:18px}
+.circ-guia-cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;margin-bottom:12px}
+.circ-guia-cab h2{margin:0;font-size:1.05rem}
+.circ-guia-pasos{counter-reset:cg;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.circ-guia-pasos li{counter-increment:cg;position:relative;padding:10px 12px 10px 44px;border-radius:10px;background:var(--menta-50);display:grid;gap:2px;font-size:.86rem;line-height:1.4}
+.circ-guia-pasos li::before{content:counter(cg);position:absolute;left:10px;top:10px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:var(--verde-700);color:#fff}
+.circ-guia-pasos span{color:var(--tinta-3)}
+.circ-camino{list-style:none;margin:4px 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:4px;font-size:.76rem;font-weight:700}
+.circ-camino li{padding:4px 10px;border-radius:999px;background:#f1f3f2;color:#7a8785}
+.circ-camino li.is-hecho{background:var(--menta-100);color:var(--verde-800)}
+.circ-camino li[aria-current=step]{background:var(--verde-700);color:#fff}
+.circ-sigue{border-left:4px solid var(--verde-700);background:var(--menta-50);border-radius:10px;padding:10px 14px;margin:0 0 12px}
+.circ-sigue p{margin:2px 0 8px;line-height:1.5}
+.circ-sigue .p-acciones{margin:0}
+.circ-observacion{display:flex;gap:8px;align-items:flex-start}
+.circ-etapas{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.circ-etapas>li{border:1px solid var(--linea);border-radius:12px;padding:10px 14px;background:#fff}
+.circ-etapas>li.is-cerrada{background:#fafafa}
+.circ-etapa-fila{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px 16px;align-items:center}
+.circ-etapa-t{display:grid;gap:2px}.circ-etapa-t small,.circ-etapa-n small{color:var(--tinta-3)}
+.circ-etapa-n{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:.88rem}
+.circ-confirmar{border:1px solid var(--menta-200,#bfe0d6);background:var(--menta-50);border-radius:10px;padding:10px 14px;margin-top:8px}
+.circ-confirmar p{margin:0 0 4px}.circ-confirmar ul{margin:0 0 6px;padding-left:20px}
+@media (max-width:760px){.circ-etapa-fila{grid-template-columns:1fr}.circ-etapa-fila .btn{justify-self:start}}

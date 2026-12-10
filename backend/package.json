@@ -25,7 +25,8 @@
     "db:import:variantes": "node src/scripts/importarVariantes.js",
     "db:migrate:circulos": "node src/scripts/migrar.js 012_circulos_de_estudio.sql",
     "db:migrate:capacitacion": "node src/scripts/migrar.js 013_capacitacion_y_evaluacion.sql",
-    "db:migrate:materiales": "node src/scripts/migrar.js 015_materiales_y_ubicacion.sql"
+    "db:migrate:materiales": "node src/scripts/migrar.js 015_materiales_y_ubicacion.sql",
+    "db:migrate:circulos-revision": "node src/scripts/migrar.js 016_circulos_revision.sql"
   },
   "dependencies": {
     "dotenv": "^17.2.0",

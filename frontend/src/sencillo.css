@@ -242,3 +242,10 @@ form input[type=radio],form input[type=checkbox]{width:18px;height:18px;accent-c
 .ubicacion-editar input{max-width:520px}
 .visor-doc--compacto iframe{height:360px;min-height:0}
 .m-agregar{margin:.75rem 0 1rem}
+.ubicacion-buscar{display:flex;gap:.5rem;max-width:620px}.ubicacion-buscar input{flex:1;min-width:0;max-width:none}
+.ubicacion-resultados{list-style:none;margin:0;padding:0;border:1px solid var(--borde,#d9d4cc);border-radius:8px;max-width:620px;background:#fff}
+.ubicacion-resultados li+li{border-top:1px solid var(--borde,#e5e0d8)}
+.ubicacion-resultados button{display:flex;gap:.4rem;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:.55rem .75rem;font:inherit;font-size:.9rem;cursor:pointer}
+.ubicacion-resultados button:hover,.ubicacion-resultados button:focus-visible{background:#eef6f3}
+.ubicacion-ver{margin:.6rem 0}.ubicacion-ver .mapa-punto{margin:0}
+.ubicacion-ver-pie{display:flex;justify-content:space-between;gap:1rem;margin:.35rem 0 0;font-size:.9rem;color:#4b5f62}

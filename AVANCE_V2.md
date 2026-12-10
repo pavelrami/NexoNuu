@@ -106,3 +106,29 @@ Rama `feat/v2-k-materiales-ubicacion` (sale de `feat/v2-j-flujo-sencillo`). Sin 
 - **Postulaciones de círculos:** «Postulaciones» tiene dos pestañas, Jornadas y Círculos de estudio. En la segunda aparecen las etapas con solicitudes nuevas, con Aceptar o Rechazar y la confirmación de formación. La insignia del menú y la campana cuentan también esas solicitudes.
 - **Personas asesoras por etapa:** antes el formulario proponía 2 sin fuente. Ahora propone 1 y sugiere una persona asesora por cada 14 personas que aprenden (español) o por cada 5 (bilingüe). Fuente: Reglas de Operación del Programa Educación para Adultos (INEA) 2025, DOF 14/02/2025, anexo de apoyos económicos, p. 121-122 (apoyo «del educando 1 al 14» si se alfabetiza en no más de 4 meses; bilingüe «del educando 1 al 5» en no más de 6 meses). Las RO definen el círculo como un grupo de personas educandas y **no fijan cuántas personas asesoras tiene**: lo decide la institución.
 - Pruebas con `nexo_nuu_test`: **171 pasan, 0 fallan**. Revisado en el navegador: aceptar una solicitud de círculo desde Postulaciones y el mapa de «Nueva jornada».
+
+### Círculos más sencillos y revisados por la administración (2026-12-09)
+
+- **Formulario en 4 pasos:** Datos (título, descripción, tipo y lengua) → Fechas y lugar → Etapas → Revisión.
+  - El **término se llena solo** con el máximo del tipo: 10 meses en español y 24 en bilingüe. Se puede acortar.
+  - Las **etapas se proponen solas** y cubren todo el círculo (español: 4 + 4 + 2 meses; bilingüe: 6 + 6 + 6 + 6).
+- **Sin municipio, comunidad ni jornada de origen** (RN-13 y RN-17 actualizadas solo para círculos; las jornadas no cambian).
+  - El lugar es obligatorio. Tiene un **buscador de direcciones** (Nominatim, de OpenStreetMap), consultado por el servidor con un segundo de espera entre consultas.
+  - La localidad y el municipio se llenan solos y son públicos. El punto exacto sigue privado.
+- **Revisión de la administración:** la institución pulsa «Enviar a revisión».
+  - En **Administración → Círculos por revisar** aparecen los datos, las etapas, el mapa y una lista de comprobación.
+  - La administración aprueba y publica, o devuelve con observaciones. La institución recibe un correo y un aviso en la campana.
+  - Nadie revisa círculos de una institución con la que tiene vínculo.
+- **Panel de círculos de la institución:**
+  - una guía de 4 pasos;
+  - una barra de avance (Borrador → En revisión → Publicado → En curso → Concluido);
+  - un cuadro **«Qué sigue»** en cada círculo;
+  - etapas con «Revisar solicitudes» resaltado cuando hay algo pendiente;
+  - el mapa del lugar con «Cómo llegar».
+- **Aceptar:** el botón ya no está desactivado. Al pulsarlo se piden los requisitos y luego «Sí, cumple: aceptar». El paso 2 es confirmar las horas de formación.
+- **Detalles corregidos:**
+  - se quitó el «Etapa 1: Etapa 1:» repetido;
+  - el botón «Nuevo círculo» ya no se encima con el texto;
+  - «Quitar punto» ya no ocupa todo el ancho.
+- **Migración 016_circulos_revision.sql** (repetible; la reversa está en `database/rollback/`). Se probó dos veces seguidas en la base local.
+- Pruebas con `nexo_nuu_test`: **175 pasan, 0 fallan**. En el navegador se revisó todo el flujo: crear con buscador, enviar, aprobar como administración, verlo en la lista pública y aceptar una solicitud.

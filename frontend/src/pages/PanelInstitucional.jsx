@@ -173,10 +173,14 @@ export default function PanelInstitucional() {
   const suma = (lista, k) => lista.reduce((n, j) => n + Number(j[k] || 0), 0);
   // Incremento K: también cuentan las solicitudes nuevas de los círculos (insignia y campana).
   const [circulosPend, setCirculosPend] = useState([]);
+  const [circulosDevueltos, setCirculosDevueltos] = useState([]); // la administración pidió cambios
   useEffect(() => {
     if (!selected) return;
-    getPanelCirculos(selected).then((r) => setCirculosPend((r.circulos || []).flatMap((c) => c.etapas
-      .filter((e) => Number(e.pendientes) > 0).map((e) => ({ id: e.id, circulo: c.titulo, n: Number(e.pendientes) }))))).catch(() => setCirculosPend([]));
+    getPanelCirculos(selected).then((r) => {
+      setCirculosPend((r.circulos || []).flatMap((c) => c.etapas
+        .filter((e) => Number(e.pendientes) > 0).map((e) => ({ id: e.id, circulo: c.titulo, n: Number(e.pendientes) }))));
+      setCirculosDevueltos((r.circulos || []).filter((c) => c.estado === 'borrador' && c.observacionRevision));
+    }).catch(() => { setCirculosPend([]); setCirculosDevueltos([]); });
   }, [selected, vista, success]);
   const pendientesTotal = suma(jornadas, 'pendientes') + circulosPend.reduce((t, e) => t + e.n, 0);
   const ahora = Date.now();
@@ -402,7 +406,7 @@ export default function PanelInstitucional() {
   function VistaCirculos() {
     return <>
       <PanelCabeza kicker="Enseñar · Círculos de estudio" titulo="Círculos de estudio">
-        La jornada encuentra e invita; el círculo enseña. Crea el círculo por pasos, publica sus etapas y decide quién asesora cada una.
+        Un círculo es un grupo de estudio de varios meses, dividido en etapas. Tú lo creas; la administración lo revisa y lo publica.
       </PanelCabeza>
       {mensajes}
       <CirculosPanel institucionId={selected} catalogo={catalogo} onError={setError} onSuccess={setSuccess} />
@@ -426,7 +430,8 @@ export default function PanelInstitucional() {
     titulo={VISTAS[vista] === 'Panel general' ? 'Inicio' : VISTAS[vista]}
     buscar={current ? { placeholder: 'Jornada o comunidad', onSubmit: (texto) => ir('jornadas', { buscar: texto }) } : undefined}
     avisos={current ? [...recientes.lista.map((p) => ({ id: `ip${p.jornadaId}-${p.id}`, texto: `${p.voluntario} se postuló`, sub: p.jornada, to: `${BASE}?vista=postulaciones&j=${p.jornadaId}` })),
-      ...circulosPend.map((e) => ({ id: `ic${e.id}-${e.n}`, texto: `${plural(e.n, 'solicitud nueva', 'solicitudes nuevas')} de asesoría`, sub: e.circulo, to: `${BASE}?vista=postulaciones&tipo=circulos` }))] : undefined}>
+      ...circulosPend.map((e) => ({ id: `ic${e.id}-${e.n}`, texto: `${plural(e.n, 'solicitud nueva', 'solicitudes nuevas')} de asesoría`, sub: e.circulo, to: `${BASE}?vista=postulaciones&tipo=circulos` })),
+      ...circulosDevueltos.map((c) => ({ id: `id${c.id}`, texto: 'La administración pidió cambios en un círculo', sub: c.titulo, to: `${BASE}?vista=circulos` }))] : undefined}>
     <div ref={ref}>
       {loading ? <p className="p-cargando" role="status">Consultando permisos…</p>
         : instituciones.length === 0 ? <>

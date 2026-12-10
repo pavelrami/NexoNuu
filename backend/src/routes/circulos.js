@@ -17,7 +17,7 @@ export const SELECT_CIRCULO = `
   SELECT ci.id, ci.titulo, ci.descripcion, ci.tipo, ci.inicio::text, ci.fin::text, ci.horario, ci.horas_semana::float AS horas_semana,
          ci.apoyo_ofrecido, ci.apoyo_detalle, ci.estado, ci.es_demo, (ci.motivo_prorroga IS NOT NULL) AS con_prorroga,
          ci.lengua_id::text, ci.variante_id::text, l.nombre AS lengua, v.nombre AS variante,
-         c.nombre AS comunidad, c.municipio, c.region,
+         c.nombre AS comunidad, c.municipio, c.region, COALESCE(ci.lugar, c.nombre || ', ' || c.municipio) AS lugar,
          mt.tasa AS tasa_municipio, f.nombre AS tasa_fuente, f.anio AS tasa_anio,
          i.nombre AS institucion,
          COALESCE((SELECT json_agg(json_build_object('id', e.id, 'orden', e.orden, 'modulo', e.modulo,
@@ -28,7 +28,7 @@ export const SELECT_CIRCULO = `
            FROM circulo_etapas e WHERE e.circulo_id=ci.id), '[]'::json) AS etapas
   FROM circulos ci
   JOIN instituciones i ON i.id=ci.institucion_id
-  JOIN comunidades c ON c.id=ci.comunidad_id
+  LEFT JOIN comunidades c ON c.id=ci.comunidad_id
   LEFT JOIN lenguas l ON l.id=ci.lengua_id
   LEFT JOIN variantes v ON v.id=ci.variante_id
   LEFT JOIN fuentes_indicador f ON f.vigente

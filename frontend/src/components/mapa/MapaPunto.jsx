@@ -47,7 +47,8 @@ export default function MapaPunto({ lat, lng, onElegir, alto = 280 }) {
       const icono = L.divIcon({ className: 'mapa-punto-marca', html: '<span></span>', iconSize: [22, 22], iconAnchor: [11, 11] });
       marca.current = L.marker([lat, lng], { icon: icono, keyboard: false }).addTo(m);
     }
-    if (!elegir.current || m.getZoom() < 13) m.setView([lat, lng], Math.max(m.getZoom(), 15));
+    // Se centra si es solo lectura, si el mapa está lejos o si el punto quedó fuera de la vista (por ejemplo, al buscar).
+    if (!elegir.current || m.getZoom() < 13 || !m.getBounds().contains([lat, lng])) m.setView([lat, lng], Math.max(m.getZoom(), 15));
   }, [listo, lat, lng]);
 
   if (error) return <p className="p-msg p-msg--error" role="alert">No se pudo cargar el mapa.</p>;

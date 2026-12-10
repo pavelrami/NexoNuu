@@ -22,9 +22,10 @@ router.get('/mias', async (req, res) => {
   try {
     const r = await pool.query(`SELECT pa.id, pa.estado, pa.creada_en AS "creadaEn", pa.formacion_confirmada_en IS NOT NULL AS "formacionConfirmada",
         e.id AS "etapaId", e.orden, e.modulo, e.inicio::text AS "etapaInicio", e.fin::text AS "etapaFin",
-        ci.id AS "circuloId", ci.titulo, ci.tipo, ci.estado AS "estadoCirculo", i.nombre AS institucion, c.nombre AS comunidad, c.municipio
+        ci.id AS "circuloId", ci.titulo, ci.tipo, ci.estado AS "estadoCirculo", i.nombre AS institucion, c.nombre AS comunidad, c.municipio,
+        COALESCE(ci.lugar, c.nombre || ', ' || c.municipio) AS lugar
       FROM postulaciones_asesor pa JOIN circulo_etapas e ON e.id=pa.etapa_id JOIN circulos ci ON ci.id=e.circulo_id
-      JOIN instituciones i ON i.id=ci.institucion_id JOIN comunidades c ON c.id=ci.comunidad_id
+      JOIN instituciones i ON i.id=ci.institucion_id LEFT JOIN comunidades c ON c.id=ci.comunidad_id
       WHERE pa.voluntario_id=$1 ORDER BY pa.creada_en DESC, pa.id DESC LIMIT 100`, [req.cuenta.id]);
     res.json({ postulaciones: r.rows });
   } catch (error) {

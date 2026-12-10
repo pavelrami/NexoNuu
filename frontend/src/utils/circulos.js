@@ -7,7 +7,7 @@ export const LIMITES = {
 };
 export const TIPO = { espanol: 'En español', bilingue: 'Bilingüe' };
 export const ESTADO_CIRCULO = {
-  borrador: ['Borrador', 'neutro'], publicado: ['Publicado', 'ok'], en_curso: ['En curso', 'ok'],
+  borrador: ['Borrador', 'neutro'], en_revision: ['En revisión', 'aviso'], publicado: ['Publicado', 'ok'], en_curso: ['En curso', 'ok'],
   concluido: ['Concluido', 'neutro'], cancelado: ['Cancelado', 'alerta'],
 };
 export const COMPROMISO = 'Te postulas a una sola etapa. Al terminarla, decides si sigues con la siguiente.';
@@ -52,3 +52,6 @@ export function esCompatible(circulo, lenguasPerfil = []) {
 }
 
 export const libresTotal = (c) => (c.etapas || []).filter((e) => e.abierta).reduce((n, e) => n + Number(e.libres || 0), 0);
+
+/** Quita un «Etapa 1:» que la institución haya escrito al inicio del módulo, para no repetirlo en pantalla. */
+export const nombreModulo = (m = '') => m.replace(/^\s*etapa\s*\d+\s*[:.\-–]\s*/i, '') || m;

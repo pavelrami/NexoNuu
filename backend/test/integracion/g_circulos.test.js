@@ -4,21 +4,25 @@ import assert from 'node:assert/strict';
 import { omitir, levantar, navegador, crearCuenta, crearInstitucion, entrar } from './entorno.js';
 import { sumarMeses } from '../../src/lib/circulos.js';
 
-let api, pool, base, rep, nav, inst, ruta, comunidad, mixteco, varianteA, varianteB;
+let api, pool, base, rep, nav, inst, ruta, comunidad, mixteco, varianteA, varianteB, adminNav;
 const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 const masDias = (fecha, n) => { const d = new Date(`${fecha}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const MOTIVO = 'La comunidad pidió el círculo directamente a la institución.';
 
+// Ajuste del 2026-12-09: el círculo ya no pide comunidad ni jornada de origen; el lugar se marca en el mapa.
+const LUGAR = { lugar: 'Coicoyán de las Flores', ubicacionLat: 17.27, ubicacionLng: -98.27, ubicacionRef: 'Casa de salud' };
 const circulo = (extra = {}) => ({
   titulo: 'Círculo de estudio de prueba', descripcion: 'Círculo ficticio creado por las pruebas automáticas de la versión 2.',
-  comunidadId: comunidad, tipo: 'espanol', motivoSinJornada: MOTIVO, inicio: hoy, fin: sumarMeses(hoy, 8),
+  ...LUGAR, tipo: 'espanol', inicio: hoy, fin: sumarMeses(hoy, 8),
   horario: 'Lunes y miércoles de 17:00 a 19:00', horasSemana: 4,
   etapas: [{ modulo: 'Módulo 1: La palabra', inicio: hoy, fin: sumarMeses(hoy, 3), vacantes: 2 }], ...extra,
 });
 async function crearPublicado(extra) {
   const c = await nav.pedir('POST', ruta, circulo(extra));
   assert.equal(c.status, 201, JSON.stringify(c.datos));
-  assert.equal((await nav.pedir('PATCH', `${ruta}/${c.datos.circulo.id}/estado`, { accion: 'publicar' })).status, 200);
+  assert.equal((await nav.pedir('PATCH', `${ruta}/${c.datos.circulo.id}/estado`, { accion: 'enviar' })).status, 200);
+  const r = await adminNav.pedir('PATCH', `/api/admin/circulos/${c.datos.circulo.id}`, { decision: 'aprobar' });
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
   const etapa = (await pool.query('SELECT id::text FROM circulo_etapas WHERE circulo_id=$1 ORDER BY orden', [c.datos.circulo.id])).rows.map((r) => r.id);
   return { id: String(c.datos.circulo.id), etapas: etapa };
 }
@@ -42,6 +46,9 @@ before(async () => {
   ruta = panel('/circulos');
   nav = navegador(base);
   assert.equal((await entrar(nav, rep)).status, 200);
+  const admin = await crearCuenta(pool, { roles: ['administrador'] });
+  adminNav = navegador(base);
+  assert.equal((await entrar(adminNav, admin)).status, 200);
   comunidad = String((await pool.query("SELECT c.id FROM comunidades c JOIN municipios m ON m.id=c.municipio_id WHERE m.nombre='Coicoyán de las Flores' LIMIT 1")).rows[0].id);
   mixteco = String((await pool.query("SELECT id FROM lenguas WHERE nombre='Mixteco'")).rows[0].id);
   // Variantes ficticias SOLO para las pruebas: la base de prueba se borra al terminar.
@@ -74,9 +81,11 @@ test('RN-18: se rechazan etapas de 5 meses (español) y 7 (bilingüe)', { skip: 
   assert.equal(siete.status, 422); assert.equal(siete.datos.code, 'DURACION_ETAPA');
 });
 
-test('RN-17: sin jornada ni motivo se rechaza; la jornada de origen debe estar finalizada; RN-13 aplica al círculo', { skip: omitir }, async () => {
-  const sin = await nav.pedir('POST', ruta, circulo({ motivoSinJornada: '' }));
-  assert.equal(sin.status, 422); assert.equal(sin.datos.code, 'ORIGEN_REQUERIDO');
+test('Ajuste 2026-12-09: sin comunidad ni jornada se crea; si llegan, la jornada debe estar finalizada y RN-13 aplica', { skip: omitir }, async () => {
+  const sin = await nav.pedir('POST', ruta, circulo());
+  assert.equal(sin.status, 201, JSON.stringify(sin.datos));
+  const fila = (await pool.query('SELECT comunidad_id, lugar, ubicacion_ref FROM circulos WHERE id=$1', [sin.datos.circulo.id])).rows[0];
+  assert.equal(fila.comunidad_id, null); assert.equal(fila.lugar, 'Coicoyán de las Flores'); assert.equal(fila.ubicacion_ref, 'Casa de salud');
   const j = (await pool.query(`INSERT INTO jornadas (institucion_id, comunidad_id, creado_por, titulo, descripcion, inicio, fin, cupo, estado)
     VALUES ($1,$2,$3,'Jornada de origen de prueba','Jornada creada por las pruebas para originar un círculo.', now() - interval '9 days', now() - interval '8 days', 5, 'cerrada') RETURNING id`,
   [inst, comunidad, rep.id])).rows[0].id;
@@ -87,11 +96,15 @@ test('RN-17: sin jornada ni motivo se rechaza; la jornada de origen debe estar f
   const urbana = (await pool.query(`INSERT INTO comunidades (nombre, municipio, region, municipio_id) SELECT 'Colonia de prueba G', m.nombre, m.region, m.id
     FROM municipios m WHERE m.nombre='Oaxaca de Juárez' RETURNING id`)).rows[0].id;
   assert.equal((await nav.pedir('POST', ruta, circulo({ comunidadId: String(urbana) }))).datos.code, 'MUNICIPIO_NO_PRIORITARIO');
+  assert.equal((await nav.pedir('POST', ruta, circulo({ comunidadId: comunidad, motivoSinJornada: MOTIVO }))).status, 201, 'formato anterior');
 });
 
-test('publicar exige etapas; RN-21: no inicia quien no tiene la formación confirmada', { skip: omitir }, async () => {
+test('enviar a revisión exige etapas y lugar; RN-21: no inicia quien no tiene la formación confirmada', { skip: omitir }, async () => {
   const vacio = await nav.pedir('POST', ruta, circulo({ etapas: [] }));
-  assert.equal((await nav.pedir('PATCH', `${ruta}/${vacio.datos.circulo.id}/estado`, { accion: 'publicar' })).datos.code, 'SIN_ETAPAS');
+  assert.equal((await nav.pedir('PATCH', `${ruta}/${vacio.datos.circulo.id}/estado`, { accion: 'enviar' })).datos.code, 'SIN_ETAPAS');
+  const sinLugar = await nav.pedir('POST', ruta, circulo({ lugar: '', ubicacionLat: null, ubicacionLng: null, ubicacionRef: '' }));
+  assert.equal((await nav.pedir('PATCH', `${ruta}/${sinLugar.datos.circulo.id}/estado`, { accion: 'enviar' })).datos.code, 'SIN_LUGAR');
+  assert.equal((await nav.pedir('PATCH', `${ruta}/${sinLugar.datos.circulo.id}/estado`, { accion: 'publicar' })).status, 400, 'la institución ya no publica');
 
   const c = await crearPublicado();
   const a = await voluntario();
@@ -204,4 +217,39 @@ test('público sin datos personales; permisos de voluntariado, representante y o
   assert.equal((await no.pedir('PATCH', `${ruta}/${c.id}/estado`, { accion: 'cancelar', motivo: 'Intento desde otra institución.' })).status, 403);
   const v = await voluntario();
   assert.equal((await v.nav.pedir('GET', ruta)).status, 403);
+});
+
+test('Ajuste 2026-12-09: la administración revisa el círculo: devolver con observaciones, corregir, aprobar y publicar', { skip: omitir }, async () => {
+  const c = await nav.pedir('POST', ruta, circulo());
+  const id = c.datos.circulo.id, rev = `/api/admin/circulos/${id}`;
+  assert.equal((await nav.pedir('PATCH', `${ruta}/${id}/estado`, { accion: 'enviar' })).status, 200);
+  assert.equal((await nav.pedir('PUT', `${ruta}/${id}`, circulo())).status, 409, 'en revisión no se edita');
+  const visitante = navegador(base);
+  assert.equal((await visitante.pedir('GET', `/api/circulos/${id}`)).status, 404, 'en revisión todavía no es público');
+  // Quitar el lugar de un círculo en revisión no se permite (CHECK de la 016).
+  assert.equal((await nav.pedir('PUT', `/api/ubicaciones/instituciones/${inst}/circulos/${id}`, {})).status, 409);
+
+  assert.equal((await nav.pedir('GET', '/api/admin/circulos')).status, 403, 'el representante no revisa');
+  const lista = await adminNav.pedir('GET', '/api/admin/circulos');
+  const enLista = lista.datos.circulos.find((x) => String(x.id) === String(id));
+  assert.ok(enLista && enLista.puedeRevisar && enLista.ubicacionLat === 17.27, 'la administración ve el punto exacto');
+  assert.equal((await adminNav.pedir('PATCH', rev, { decision: 'devolver', motivo: 'corto' })).status, 400);
+  assert.equal((await adminNav.pedir('PATCH', rev, { decision: 'devolver', motivo: 'Corrige el horario: no coincide con las horas.' })).status, 200);
+  const devuelto = (await nav.pedir('GET', ruta)).datos.circulos.find((x) => String(x.id) === String(id));
+  assert.equal(devuelto.estado, 'borrador'); assert.match(devuelto.observacionRevision, /horario/);
+  assert.equal((await nav.pedir('PUT', `${ruta}/${id}`, circulo({ horario: 'Martes y jueves de 16:00 a 18:00' }))).status, 200, 'se corrige');
+  assert.equal((await nav.pedir('PATCH', `${ruta}/${id}/estado`, { accion: 'enviar' })).status, 200);
+  assert.equal((await adminNav.pedir('PATCH', rev, { decision: 'aprobar' })).status, 200);
+  assert.equal((await adminNav.pedir('PATCH', rev, { decision: 'aprobar' })).datos.code, 'ESTADO_INVALIDO', 'no se aprueba dos veces');
+  const publico = await visitante.pedir('GET', `/api/circulos/${id}`);
+  assert.equal(publico.status, 200); assert.equal(publico.datos.circulo.lugar, 'Coicoyán de las Flores');
+  assert.ok(!('ubicacion_lat' in publico.datos.circulo) && !JSON.stringify(publico.datos).includes('17.27'), 'el punto exacto no es público');
+
+  // Conflicto de interés: una cuenta de administración vinculada a la institución no decide.
+  const c2 = await nav.pedir('POST', ruta, circulo());
+  await nav.pedir('PATCH', `${ruta}/${c2.datos.circulo.id}/estado`, { accion: 'enviar' });
+  await pool.query("INSERT INTO usuario_rol (usuario_id, rol_id) SELECT $1, id FROM roles WHERE codigo='administrador'", [rep.id]);
+  const propio = await nav.pedir('PATCH', `/api/admin/circulos/${c2.datos.circulo.id}`, { decision: 'aprobar' });
+  await pool.query("DELETE FROM usuario_rol WHERE usuario_id=$1 AND rol_id=(SELECT id FROM roles WHERE codigo='administrador')", [rep.id]);
+  assert.equal(propio.status, 403); assert.equal(propio.datos.code, 'CONFLICTO_INTERES');
 });

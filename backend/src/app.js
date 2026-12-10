@@ -8,6 +8,7 @@ import jornadasRoutes from './routes/jornadas.js';
 import postulacionesRoutes from './routes/postulaciones.js';
 import institucionesRoutes from './routes/instituciones.js';
 import adminRoutes from './routes/admin.js';
+import revisionCirculosRoutes from './routes/revisionCirculos.js';
 import panelInstitucionalRoutes from './routes/panelInstitucional.js';
 import panelCirculosRoutes from './routes/panelCirculos.js';
 import circulosRoutes from './routes/circulos.js';
@@ -48,6 +49,7 @@ app.use('/api/voluntarios', volunteerRoutes);
 app.use('/api/jornadas', jornadasRoutes);
 app.use('/api/postulaciones', postulacionesRoutes);
 app.use('/api/instituciones', institucionesRoutes);
+app.use('/api/admin/circulos', revisionCirculosRoutes);
 app.use('/api/admin', adminRoutes);
 // Versión 2 · Incremento G: círculos de estudio. Va antes del panel general; las rutas que no coinciden siguen de largo.
 app.use('/api/panel-institucional/instituciones/:id', panelCirculosRoutes);

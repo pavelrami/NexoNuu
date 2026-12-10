@@ -62,7 +62,7 @@ export default function Circulos() {
         return <div className="j-card-wrap" key={c.id} data-reveal><article className="j-card circulo-card">
           <div className="j-card-body">
             <ul className="j-tags" aria-label="Datos clave">
-              <li className="tag"><Icon name="pin" size={14} />{c.municipio}</li>
+              <li className="tag"><Icon name="pin" size={14} />{c.lugar}</li>
               <li className="tag tag--soft">{TIPO[c.tipo]}{c.lengua ? ` · ${c.lengua}${c.variante ? ` (${c.variante})` : ''}` : ''}</li>
               <li className="tag"><Icon name="calendar" size={14} />{dia(c.inicio)} – {dia(c.fin)}</li>
             </ul>

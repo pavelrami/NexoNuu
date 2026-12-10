@@ -246,3 +246,8 @@ export const marcarTerminado = (id, terminado) => jsonRequest(`/api/contenidos/$
 export const crearMaterialAdmin = (payload) => jsonRequest('/api/revision/contenidos', { method: 'POST', payload });
 export const getUbicacion = (tipo, id) => jsonRequest(`/api/ubicaciones/${tipo}/${enc(id)}`);
 export const guardarUbicacion = (inst, tipo, id, payload) => jsonRequest(`/api/ubicaciones/instituciones/${enc(inst)}/${tipo}/${enc(id)}`, { method: 'PUT', payload });
+// Ajuste del 2026-12-09: buscador de direcciones y revisión de círculos por la administración.
+export const buscarLugar = (q) => jsonRequest(`/api/ubicaciones/buscar?q=${enc(q)}`);
+export const lugarDePunto = (lat, lng) => jsonRequest(`/api/ubicaciones/inverso?lat=${enc(lat)}&lng=${enc(lng)}`);
+export const getCirculosRevision = () => jsonRequest('/api/admin/circulos');
+export const decidirCirculoRevision = (id, payload) => jsonRequest(`/api/admin/circulos/${enc(id)}`, { method: 'PATCH', payload });

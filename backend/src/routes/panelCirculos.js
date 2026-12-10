@@ -33,24 +33,25 @@ const SELECT_PANEL = `SELECT ci.id, ci.titulo, ci.descripcion, ci.tipo, ci.inici
     ci.estado, ci.motivo_sin_jornada AS "motivoSinJornada", ci.motivo_prorroga AS "motivoProrroga", ci.motivo_cancelacion AS "motivoCancelacion",
     ci.jornada_id::text AS "jornadaId", ci.comunidad_id::text AS "comunidadId", ci.lengua_id::text AS "lenguaId", ci.variante_id::text AS "varianteId",
     l.nombre AS lengua, v.nombre AS variante, c.nombre AS comunidad, c.municipio, c.region,
+    -- Lugar público: la localidad que escribe la institución; en círculos anteriores, su comunidad.
+    COALESCE(ci.lugar, c.nombre || ', ' || c.municipio) AS lugar, ci.lugar AS "lugarTexto",
+    ci.ubicacion_lat::float AS "ubicacionLat", ci.ubicacion_lng::float AS "ubicacionLng", ci.ubicacion_ref AS "ubicacionRef",
+    ci.observacion_revision AS "observacionRevision", ci.enviado_revision_en AS "enviadoRevisionEn",
     COALESCE((SELECT json_agg(json_build_object('id', e.id, 'orden', e.orden, 'modulo', e.modulo, 'inicio', e.inicio, 'fin', e.fin,
         'vacantes', e.vacantes, 'cerradaEn', e.cerrada_en, 'personasActivas', e.personas_activas, 'personasConcluyeron', e.personas_concluyeron,
         'pendientes', (SELECT COUNT(*) FROM postulaciones_asesor pa WHERE pa.etapa_id=e.id AND pa.estado='pendiente'),
         'ocupadas', (SELECT COUNT(*) FROM postulaciones_asesor pa WHERE pa.etapa_id=e.id AND pa.estado IN ('aceptada','activa')),
-        'activos', (SELECT COUNT(*) FROM postulaciones_asesor pa WHERE pa.etapa_id=e.id AND pa.estado='activa')) ORDER BY e.orden)
+        'activos', (SELECT COUNT(*) FROM postulaciones_asesor pa WHERE pa.etapa_id=e.id AND pa.estado='activa'),
+        'porConfirmar', (SELECT COUNT(*) FROM postulaciones_asesor pa WHERE pa.etapa_id=e.id AND pa.estado='aceptada')) ORDER BY e.orden)
       FROM circulo_etapas e WHERE e.circulo_id=ci.id), '[]'::json) AS etapas
-  FROM circulos ci JOIN comunidades c ON c.id=ci.comunidad_id
+  FROM circulos ci LEFT JOIN comunidades c ON c.id=ci.comunidad_id
   LEFT JOIN lenguas l ON l.id=ci.lengua_id LEFT JOIN variantes v ON v.id=ci.variante_id`;
 
 router.get('/circulos', lectura, async (req, res) => {
   try {
-    const [circulos, jornadas] = await Promise.all([
-      pool.query(`${SELECT_PANEL} WHERE ci.institucion_id=$1 ORDER BY CASE ci.estado WHEN 'en_curso' THEN 0 WHEN 'publicado' THEN 1 WHEN 'borrador' THEN 2 ELSE 3 END, ci.inicio DESC LIMIT 100`, [req.params.id]),
-      // Jornadas finalizadas de la institución: posibles orígenes de un círculo (RN-17).
-      pool.query(`SELECT j.id::text, j.titulo, j.fin, j.comunidad_id::text AS "comunidadId", j.personas_interesadas AS "personasInteresadas"
-        FROM jornadas j WHERE j.institucion_id=$1 AND j.estado='finalizada' ORDER BY j.fin DESC LIMIT 100`, [req.params.id]),
-    ]);
-    res.json({ circulos: circulos.rows, jornadasFinalizadas: jornadas.rows, limites: LIMITES });
+    const circulos = await pool.query(`${SELECT_PANEL} WHERE ci.institucion_id=$1
+      ORDER BY CASE ci.estado WHEN 'en_curso' THEN 0 WHEN 'publicado' THEN 1 WHEN 'en_revision' THEN 2 WHEN 'borrador' THEN 3 ELSE 4 END, ci.inicio DESC LIMIT 100`, [req.params.id]);
+    res.json({ circulos: circulos.rows, limites: LIMITES });
   } catch (error) {
     console.error('Error listar circulos:', error.code || error.message);
     res.status(500).json({ message: 'No fue posible consultar los círculos.' });
@@ -67,8 +68,10 @@ router.get('/circulos/:circuloId', lectura, async (req, res) => {
 
 // ----- Crear y editar (las etapas van dentro del círculo y se guardan en la misma transacción) -----
 async function comprobarCirculo(client, institucionId, v) {
-  const municipio = revisarMunicipio(await municipioDeComunidad(client, v.comunidadId)); // RN-13
-  if (!municipio.ok) throw new Rechazo(municipio);
+  if (v.comunidadId) { // Solo si llega (círculos anteriores): RN-13. Desde el 2026-12-09 el lugar se marca en el mapa.
+    const municipio = revisarMunicipio(await municipioDeComunidad(client, v.comunidadId));
+    if (!municipio.ok) throw new Rechazo(municipio);
+  }
   if (v.jornadaId) { // RN-17: la jornada de origen es de la misma institución y está finalizada.
     const j = await client.query("SELECT 1 FROM jornadas WHERE id=$1 AND institucion_id=$2 AND estado='finalizada'", [v.jornadaId, institucionId]);
     if (!j.rowCount) throw new Rechazo({ status: 422, code: 'JORNADA_ORIGEN_INVALIDA', message: 'La jornada de origen debe ser de tu institución y estar finalizada.' });
@@ -87,7 +90,7 @@ async function guardarEtapas(client, circuloId, tipo, etapas) {
   }
 }
 const columnas = (v) => [v.comunidadId, v.jornadaId, v.motivoSinJornada, v.titulo, v.descripcion, v.tipo, v.lenguaId, v.varianteId,
-  v.inicio, v.fin, v.motivoProrroga, v.horario, v.horasSemana, v.apoyoOfrecido, v.apoyoDetalle];
+  v.inicio, v.fin, v.motivoProrroga, v.horario, v.horasSemana, v.apoyoOfrecido, v.apoyoDetalle, v.lugar];
 
 router.post('/circulos', escritura, async (req, res) => {
   const checked = validarCirculo(req.body);
@@ -96,8 +99,8 @@ router.post('/circulos', escritura, async (req, res) => {
   const r = await enTransaccion(res, async (client) => {
     await comprobarCirculo(client, req.params.id, v);
     const c = (await client.query(`INSERT INTO circulos (institucion_id, creado_por, comunidad_id, jornada_id, motivo_sin_jornada, titulo, descripcion,
-        tipo, lengua_id, variante_id, inicio, fin, motivo_prorroga, horario, horas_semana, apoyo_ofrecido, apoyo_detalle)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id, titulo, estado`, [req.params.id, req.cuenta.id, ...columnas(v)])).rows[0];
+        tipo, lengua_id, variante_id, inicio, fin, motivo_prorroga, horario, horas_semana, apoyo_ofrecido, apoyo_detalle, lugar)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id, titulo, estado`, [req.params.id, req.cuenta.id, ...columnas(v)])).rows[0];
     await guardarEtapas(client, c.id, v.tipo, v.etapas);
     await guardarLugar(client, c.id, req.body);
     return c;
@@ -116,7 +119,7 @@ router.put('/circulos/:circuloId', escritura, async (req, res) => {
     if (actual.estado !== 'borrador') throw new Rechazo({ status: 409, code: 'ESTADO_INVALIDO', message: 'Solo se edita un círculo en borrador.' });
     await comprobarCirculo(client, req.params.id, v);
     const c = (await client.query(`UPDATE circulos SET comunidad_id=$3, jornada_id=$4, motivo_sin_jornada=$5, titulo=$6, descripcion=$7, tipo=$8,
-        lengua_id=$9, variante_id=$10, inicio=$11, fin=$12, motivo_prorroga=$13, horario=$14, horas_semana=$15, apoyo_ofrecido=$16, apoyo_detalle=$17
+        lengua_id=$9, variante_id=$10, inicio=$11, fin=$12, motivo_prorroga=$13, horario=$14, horas_semana=$15, apoyo_ofrecido=$16, apoyo_detalle=$17, lugar=$18
       WHERE id=$1 AND institucion_id=$2 RETURNING id, titulo, estado`, [req.params.circuloId, req.params.id, ...columnas(v)])).rows[0];
     await guardarEtapas(client, c.id, v.tipo, v.etapas);
     await guardarLugar(client, c.id, req.body);
@@ -130,17 +133,18 @@ router.patch('/circulos/:circuloId/estado', escritura, async (req, res) => {
   if (!validId(req.params.circuloId)) return res.status(400).json({ code: 'ID_INVALIDO', message: 'Círculo inválido.' });
   const avisos = [];
   const r = await enTransaccion(res, async (client) => {
-    const c = (await client.query('SELECT id, titulo, estado, comunidad_id FROM circulos WHERE id=$1 AND institucion_id=$2 FOR UPDATE',
+    const c = (await client.query(`SELECT id, titulo, estado, (ubicacion_lat IS NOT NULL AND char_length(trim(coalesce(lugar,''))) >= 3) AS con_lugar
+      FROM circulos WHERE id=$1 AND institucion_id=$2 FOR UPDATE`,
       [req.params.circuloId, req.params.id])).rows[0];
     if (!c) throw new Rechazo({ status: 404, code: 'NO_ENCONTRADO', message: 'Círculo no encontrado.' });
     const conteo = (await client.query(`SELECT COUNT(*)::int AS etapas,
         COALESCE(SUM((SELECT COUNT(*) FROM postulaciones_asesor pa WHERE pa.etapa_id=e.id AND pa.estado='activa')) FILTER (WHERE e.orden=1), 0)::int AS activos
       FROM circulo_etapas e WHERE e.circulo_id=$1`, [c.id])).rows[0];
-    const t = transicionCirculo({ estado: c.estado, accion: req.body?.accion, etapas: conteo.etapas, activosPrimeraEtapa: conteo.activos, motivo: req.body?.motivo });
+    const t = transicionCirculo({ estado: c.estado, accion: req.body?.accion, etapas: conteo.etapas, conLugar: c.con_lugar,
+      activosPrimeraEtapa: conteo.activos, motivo: req.body?.motivo });
     if (!t.ok) throw new Rechazo(t);
-    if (req.body.accion === 'publicar') { // RN-13 otra vez al publicar
-      const municipio = revisarMunicipio(await municipioDeComunidad(client, c.comunidad_id));
-      if (!municipio.ok) throw new Rechazo(municipio);
+    if (t.estado === 'en_revision') { // la administración lo revisa y lo publica (o lo devuelve con observaciones)
+      await client.query('UPDATE circulos SET enviado_revision_en=now(), observacion_revision=NULL, revisado_por=NULL, revisado_en=NULL WHERE id=$1', [c.id]);
     }
     if (t.estado === 'cancelado') {
       // Las solicitudes pendientes se rechazan; los asesores aceptados o activos pasan a baja. Todos reciben aviso.
@@ -154,7 +158,7 @@ router.patch('/circulos/:circuloId/estado', escritura, async (req, res) => {
   });
   if (!r) return;
   for (const a of avisos) sendCirculoCanceladoEmail(a.correo, a).catch((e) => console.error('No se pudo avisar la cancelación:', e.message));
-  const mensajes = { publicado: 'Círculo publicado: ya recibe postulaciones de asesoría.', en_curso: 'El círculo inició.', concluido: 'Círculo concluido.', cancelado: 'Círculo cancelado. Se avisó por correo a las personas postuladas.' };
+  const mensajes = { en_revision: 'Círculo enviado a revisión. Cuando la administración lo apruebe se publicará y podrá recibir solicitudes.', en_curso: 'El círculo inició.', concluido: 'Círculo concluido.', cancelado: 'Círculo cancelado. Se avisó por correo a las personas postuladas.' };
   res.json({ message: mensajes[r.estado], circulo: r });
 });
 
